@@ -10,13 +10,14 @@ function option(value,text){const o=document.createElement('option');o.value=val
 function fillSelect(el,items,current){el.innerHTML='';items.forEach(([v,t])=>el.appendChild(option(v,t)));if(current)el.value=current}
 function speak(text){if(!('speechSynthesis' in window)){alert('النطق الصوتي غير متاح في هذا المتصفح.');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';speechSynthesis.speak(u)}
 function download(name,text,type='text/plain;charset=utf-8'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function renderOfferings(){const rows=(DATA.land||[]).slice(0,12);$('offeringsTable').innerHTML=rows.length?'<table><thead><tr><th>المنطقة</th><th>الاستخدام</th><th>سعر المتر</th><th>الأساس</th></tr></thead><tbody>'+rows.map(r=>`<tr><td>${r.area}</td><td>${r.use_type}</td><td>${fmt(r.price_egp_per_sqm)} جنيه</td><td>${r.tenure_or_basis}</td></tr>`).join('')+'</tbody></table><p class="muted">مؤشرات منشورة بأساسها؛ تحقق من كراسة الطرح الحالية قبل أي قرار.</p>':'لا توجد مؤشرات طروحات متاحة في بيانات العرض.'}
 function updateReport(){
  const parts=[];
  if(state.valuation){const v=state.valuation;parts.push(`التقييم: ${v.cityAr} — ${v.district||'غير محدد'}، ${v.area} م². التقدير ${fmt(v.estimate)} جنيه، والنطاق ${fmt(v.low)} إلى ${fmt(v.high)} جنيه، بسعر متر تقديري ${fmt(v.ppsqm)} جنيه. الأساس أسعار معروضة لا صفقات منفذة.`)}
  if(state.law6)parts.push(`قانون 6: ${state.law6}`);
  if(state.disposal)parts.push(`ضريبة التصرفات: ${state.disposal}`);
  if(state.annual)parts.push(`الضريبة العقارية السنوية: ${state.annual}`);
- $('decisionReport').textContent=parts.length?parts.join(' '):'احسب تقييمًا أو ضريبة أولًا، وسيظهر ملخص القرار هنا.';
+ const txt=parts.length?parts.join(' '):'احسب تقييمًا أو ضريبة أولًا، وسيظهر ملخص القرار هنا.';$('decisionReport').textContent=txt;if($('accountSummary'))$('accountSummary').textContent=parts.length?'نتائج جلستك الحالية (غير محفوظة على خادم): '+txt:'لا توجد حسابات أو نتائج محفوظة في هذه الجلسة بعد.';
 }
 function catCode(name,value){const map=MODEL.cat_maps[name]||{};let v=String(value??'غير محدد');if(name==='compoundName'){if(!v||v==='غير محدد')v='غير محدد';else if(!DATA.top_compounds.includes(v))v=map['أخرى']!==undefined?'أخرى':'غير محدد'}if(map[v]!==undefined)return map[v];return map['غير محدد']!==undefined?map['غير محدد']:-1}
 function geoProfile(city,compound){const g=DATA.geo||{};const c=g.compound||{};const e=c[`${city}|${compound}`]||c[`${city}|غير محدد`]||(g.city||{})[city]||{};return e}
@@ -66,11 +67,15 @@ async function init(){
  function syncGov(){const gid=$('gov').value;fillSelect($('govCity'),(DATA.cities_by_gov[gid]||[]).map(c=>[c.en,c.ar]));checkCoverage()}
  function checkCoverage(){const g=DATA.governorates.find(x=>String(x.id)===$('gov').value);const c=(DATA.cities_by_gov[$('gov').value]||[]).find(x=>x.en===$('govCity').value);const covered=Object.keys(DATA.options);let match=covered.find(k=>k===c?.en)||covered.find(k=>(DATA.city_ar[k]||'')===g?.ar);if(match){$('coverageResult').innerHTML=`<span class="pill good">تغطية متاحة</span> توجد ${DATA.options[match].n} إعلانًا في ${DATA.city_ar[match]||match}. اخترها في نموذج التقييم.`;$('silenceResult').textContent=`${g?.ar||''} ليست منطقة صمت في بيانات التقييم الحالية.`}else{$('coverageResult').innerHTML=`<span class="pill warn">منطقة صمت</span> لا توجد إعلانات كافية في ${c?.ar||g?.ar||'المنطقة المختارة'} لبناء تقييم موثوق. الأولوية جمع بيانات موثقة بالمصدر والتاريخ، لا اختلاق رقم.`;$('silenceResult').textContent=`أولوية جمع حالية: ${c?.ar||g?.ar||'منطقة بلا تغطية'} — لا تقييم قبل بيانات كافية.`}}
  $('gov').addEventListener('change',syncGov);$('govCity').addEventListener('change',checkCoverage);syncGov();
- $('city').addEventListener('change',syncLocation);syncLocation();renderAtlas();renderIndicators();
+ $('city').addEventListener('change',syncLocation);syncLocation();renderAtlas();renderIndicators();renderOfferings();
  $('atlasCity').addEventListener('change',renderAtlas);$('atlasType').addEventListener('change',renderAtlas);
 }
-$('themeBtn').addEventListener('click',()=>{document.body.classList.toggle('night');$('themeBtn').textContent=document.body.classList.contains('night')?'الوضع النهاري':'الوضع الليلي'});
-$('fontBtn').addEventListener('click',()=>{document.body.classList.toggle('large');$('fontBtn').textContent=document.body.classList.contains('large')?'الخط العادي':'تكبير الخط'});
+$('themeBtn').addEventListener('click',()=>{document.body.classList.toggle('night');$('themeBtn').lastChild.textContent=document.body.classList.contains('night')?' نهاري':' ليلي'});
+$('fontBtn').addEventListener('click',()=>{document.body.classList.toggle('large');$('fontBtn').textContent=document.body.classList.contains('large')?'A عادي':'A+ عادي'});
+$('motionBtn').addEventListener('click',()=>{document.body.classList.toggle('reduced');const r=document.body.classList.contains('reduced');document.documentElement.style.scrollBehavior=r?'auto':'smooth';$('motionBtn').textContent=r?'الحركة: مخففة':'الحركة: كاملة'});
+$('menuBtn').addEventListener('click',()=>document.body.classList.toggle('menu-open'));
+$('overlay').addEventListener('click',()=>document.body.classList.remove('menu-open'));
+document.querySelectorAll('[data-nav]').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('[data-nav]').forEach(x=>x.classList.remove('active'));a.classList.add('active');document.body.classList.remove('menu-open')}));
 $('valuationForm').addEventListener('submit',e=>{e.preventDefault();const area=+$('area').value;const est=predict(buildFeatures());const q=MODEL.range_relative_q;const low=Math.max(est*(1-q),est*0.02),high=est*(1+q);const city=$('city').value;const asking=+$('asking').value;let verdict='';if(asking>0){const dev=(asking-est)/est*100;verdict=`<p>السعر المطلوب ${fmt(asking)} جنيه، بانحراف ${dev.toFixed(1)}% عن التقدير. ${asking>=low&&asking<=high?'<span class="pill good">داخل النطاق</span>':asking>high?'<span class="pill warn">أعلى من النطاق</span>':'<span class="pill info">أقل من النطاق</span>'}</p>`}
  state.valuation={cityAr:DATA.city_ar[city]||city,district:$('district').value,area,estimate:est,low,high,ppsqm:est/area};
  let pvText='';const yrs=+$('years').value,downPct=+$('down').value,disc=+$('discount').value/100;const nominal=asking>0?asking:est;if(yrs>0){const downPay=nominal*downPct/100;const monthly=(nominal-downPay)/(yrs*12);const r=disc/12;const pv=r>0?downPay+monthly*(1-Math.pow(1+r,-yrs*12))/r:nominal;pvText=`<p>القيمة الحالية المكافئة للتقسيط عند خصم سنوي ${$('discount').value}%: <b>${fmt(pv)} جنيه</b> (مقدم ${fmt(downPay)} وقسط شهري اسمي تقريبي ${fmt(monthly)}).</p>`}
