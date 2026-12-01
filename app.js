@@ -592,6 +592,7 @@ const FULL_I18N={
 'الصق شرح إجراء ضريبي، وستكشف الأداة عبارات الغموض والعناصر الناقصة قبل النشر.':['Paste a tax procedure explanation; the tool flags vague wording and missing elements before publication.','Collez une explication de procédure fiscale ; l’outil signale les formulations vagues et les éléments manquants avant publication.','Вставьте объяснение налоговой процедуры; инструмент отметит расплывчатые формулировки и недостающие элементы перед публикацией.','粘贴税务程序说明；工具会在发布前标记含糊措辞和缺失要素。','税務手続きの説明を貼り付けると、公開前に曖昧な表現と不足要素を指摘します。','세무 절차 설명을 붙여넣으면 게시 전에 모호한 표현과 누락 요소를 표시합니다.','Fügen Sie eine Erklärung eines Steuerverfahrens ein; das Werkzeug markiert vage Formulierungen und fehlende Elemente vor der Veröffentlichung.'],
 'نص التعليمات':['Instruction text','Texte des instructions','Текст инструкций','说明文本','指示文','안내 문구','Anweisungstext'],
 'حالة الممول':['Taxpayer case','Cas du contribuable','Случай налогоплательщика','纳税人情形','納税者のケース','납세자 사례','Fall des Steuerpflichtigen'],
+'شركة':['Company','Entreprise','Компания','公司','会社','회사','Unternehmen'],
 'ممول فرد':['Individual taxpayer','Contribuable individuel','Индивидуальный налогоплательщик','个人纳税人','個人納税者','개인 납세자','Einzelner Steuerpflichtiger'],
 'مستثمر عقاري':['Real-estate investor','Investisseur immobilier','Инвестор в недвижимость','房地产投资者','不動産投資家','부동산 투자자','Immobilieninvestor'],
 'افحص الغموض':['Check ambiguity','Vérifier l’ambiguïté','Проверить неоднозначность','检查歧义','曖昧さをチェック','모호성 검사','Unklarheit prüfen'],
