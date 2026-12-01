@@ -8,7 +8,7 @@ let DATA=null,MODEL=null;
 const labels={
  property:{Apartment:'شقة',Villa:'فيلا',Chalet:'شاليه',Townhouse:'تاون هاوس','Twin House':'توين هاوس',Duplex:'دوبلكس',Penthouse:'بنتهاوس',Studio:'استوديو',Commercial:'تجاري',Medical:'طبي','Hotel Apartment':'شقة فندقية','Compound Project':'مشروع كمبوند',iVilla:'آي فيلا','غير محدد':'غير محدد'},
  finishing:{'Fully Finished':'تشطيب كامل','Super Lux':'سوبر لوكس','Semi-Finished':'نصف تشطيب','Core & Shell':'هيكل ومحارة','غير محدد':'غير محدد'},
- payment:{Cash:'كاش',Installments:'تقسيط',Installment:'تقسيط','Cash or Installments':'كاش أو تقسيط','Cash or Installment':'كاش أو تقسيط','غير محدد':'غير محدد'}};
+ payment:{Cash:'كاش',Installments:'تقسيط','Cash or Installments':'كاش أو تقسيط','غير محدد':'غير محدد'}};
 function option(value,text){const o=document.createElement('option');o.value=value;o.textContent=text;return o}
 function fillSelect(el,items,current){el.innerHTML='';items.forEach(([v,t])=>el.appendChild(option(v,t)));if(current)el.value=current}
 function speak(text){if(!('speechSynthesis' in window)){alert(localizeText('النطق الصوتي غير متاح في هذا المتصفح.'));return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(localizeText(text));u.lang=LOCALES[currentLang]||'ar-EG';speechSynthesis.speak(u)}
