@@ -118,4 +118,54 @@ $('passportBtn').addEventListener('click',()=>{const base=$('decisionReport').te
 $('landCheckBtn').addEventListener('click',()=>{const n=document.querySelectorAll('.landCheck:checked').length;$('landCheckResult').textContent=n===4?'الجاهزية المبدئية مكتملة العناصر الأربعة؛ يبقى التحقق الرسمي من الجهة المختصة.':`اكتمل ${n} من 4 عناصر؛ لا تدفع قبل استكمال الباقي والتحقق الرسمي.`});
 $('importCsv').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(txt=>{const lines=txt.trim().split(/\r?\n/).filter(Boolean);$('importResult').textContent=`تمت معاينة ${Math.max(lines.length-1,0)} صف بيانات محليًا. لم يُنشر شيء؛ النشر يحتاج مراجعة بشرية.`}).catch(()=>{$('importResult').textContent='تعذر قراءة الملف.'})});
 $('law6Form').addEventListener('submit',()=>{const t=+$('turnover').value;let rate=t<500000?.4:t<2000000?.5:t<3000000?.75:t<10000000?1:t<=20000000?1.5:null;if(rate===null&&$('overshoot').checked&&t<=24000000)rate=1.5;$('pocketResult').textContent=rate===null?'لا ينطبق حد النظام المبسط على الرقم المدخل.':`الأثر الشهري التقريبي لضريبة قانون 6: ${fmt(t*rate/100/12)} جنيه شهريًا من إجمالي سنوي ${fmt(t*rate/100)} جنيه.`});
+function barChart(el,rows,unit=''){if(!el)return;const max=Math.max(...rows.map(r=>r[1]),1);const w=720,h=240,bw=w/Math.max(rows.length,1);el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img">'+rows.map((r,i)=>{const bh=(h-55)*r[1]/max;const x=i*bw+8;const y=h-35-bh;return `<rect class="${i%2?'bar2':'bar'}" x="${x}" y="${y}" width="${Math.max(bw-16,8)}" height="${bh}" rx="5"></rect><text x="${x}" y="${y-6}">${fmt(r[1])}${unit}</text><text class="muted-t" x="${x}" y="${h-12}">${String(r[0]).slice(0,18)}</text>`}).join('')+'</svg>'}
+function renderCharts(){const byCity={};(DATA.aggregates||[]).forEach(r=>{const n=+r.n_listings||0;const v=+r.median_price_per_sqm_egp||0;if(!byCity[r.city])byCity[r.city]={s:0,n:0};byCity[r.city].s+=v*n;byCity[r.city].n+=n});const cityRows=Object.entries(byCity).map(([c,x])=>[DATA.city_ar[c]||c,Math.round(x.s/Math.max(x.n,1))]).sort((a,b)=>b[1]-a[1]).slice(0,8);barChart($('valuationChart'),cityRows);barChart($('coverageChart'),Object.entries(DATA.options||{}).map(([c,o])=>[DATA.city_ar[c]||c,o.n]).sort((a,b)=>b[1]-a[1]).slice(0,10));barChart($('taxChart'),[['<500k',0.4],['<2M',0.5],['<3M',0.75],['<10M',1],['≤20M',1.5]],'%');barChart($('compassChart'),[['كل الإعلانات',DATA.kpis?.median_all||69260],['2026-11',DATA.kpis?.median_latest_month||62575]]);barChart($('fxChart'),(DATA.fx||[]).map(r=>[r.month,+r.usd_egp]));barChart($('offeringsChart'),(DATA.land||[]).slice(0,8).map(r=>[r.area,+r.price_egp_per_sqm]));barChart($('methodChart'),[['مدمج عشوائي',30.39],['مدمج كمبوند',36.75],['كامل عشوائي',28.8],['كامل كمبوند',37.16]],'%');const base=state.valuation?.estimate||6444769;barChart($('creativeChart'),[-20,-10,0,10,20].map(s=>[s+'%',Math.round(base*(1+s/100))]))}
+const TEXT_MAP={
+'ابدأ التقييم':['Start valuation','Commencer l’évaluation','Начать оценку','开始估值','評価を開始','평가 시작','Bewertung starten'],
+'الضرائب والتيسيرات':['Taxes & facilitations','Impôts et facilités','Налоги и льготы','税收与便利','税制と優遇','세금 및 혜택','Steuern & Erleichterungen'],
+'جرّب التقييم':['Try valuation','Essayer l’évaluation','Попробовать оценку','试用估值','評価を試す','평가 체험','Bewertung testen'],
+'افحص حالتك':['Check your case','Vérifier votre cas','Проверить ваш случай','检查您的情况','ケースを確認','사례 확인','Fall prüfen'],
+'راجع المؤشرات':['Review indicators','Voir les indicateurs','Посмотреть показатели','查看指标','指標を確認','지표 보기','Indikatoren ansehen'],
+'النتيجة':['Result','Résultat','Результат','结果','結果','결과','Ergebnis'],
+'مماثلات من بيانات الإعلانات':['Comparables from listing data','Comparables des annonces','Сопоставимые объявления','房源可比数据','掲載データの類似物件','매물 비교 데이터','Vergleichsobjekte aus Inseraten'],
+'أطلس الأسعار — فلاتر سريعة':['Price atlas — quick filters','Atlas des prix — filtres rapides','Атлас цен — быстрые фильтры','价格图集—快速筛选','価格アトラス—クイックフィルター','가격 아틀라스—빠른 필터','Preisatlas — Schnellfilter'],
+'الإيجار الشهري — مسار مستقل':['Monthly rent — separate path','Loyer mensuel — voie séparée','Ежемесячная аренда — отдельный путь','月租金—独立路径','月額家賃—独立ルート','월 임대료—독립 경로','Monatsmiete — eigener Weg'],
+'أسئلة جاهزة للبائع أو الوسيط':['Questions for seller or broker','Questions au vendeur ou courtier','Вопросы продавцу или брокеру','给卖家或中介的问题','売主・仲介への質問','판매자·중계인 질문','Fragen an Verkäufer oder Makler'],
+'تنبيهات مهمة':['Important alerts','Alertes importantes','Важные предупреждения','重要提示','重要な注意','중요 알림','Wichtige Hinweise'],
+'تقرير القرار':['Decision report','Rapport de décision','Отчёт решения','决策报告','意思決定レポート','의사결정 보고서','Entscheidungsbericht'],
+'موجز خمس ثوانٍ':['Five-second brief','Brief en cinq secondes','Пятисекундная сводка','五秒简报','5秒ブリーフ','5초 브리핑','Fünf-Sekunden-Briefing'],
+'محاكمة السعر':['Price trial','Procès du prix','Суд цены','价格审判','価格トライアル','가격 검증','Preisprüfung'],
+'مؤشر الصمت':['Silence index','Indice de silence','Индекс молчания','沉默指数','沈黙指数','침묵 지수','Schweigeindex'],
+'مجلس الشكوك':['Council of doubts','Conseil des doutes','Совет сомнений','质疑委员会','疑念評議会','의심 위원회','Zweifelrat'],
+'مترجم نية البائع':['Seller intent translator','Traducteur d’intention du vendeur','Переводчик намерений продавца','卖家意图翻译','売主意図トランスレーター','판매자 의도 해석','Verkäuferabsicht-Übersetzer'],
+'ساعة القانون':['Law clock','Horloge de la loi','Часы закона','法律时钟','法の時計','법률 시계','Gesetzesuhr'],
+'جواز قرار':['Decision passport','Passeport de décision','Паспорт решения','决策护照','意思決定パスポート','의사결정 여권','Entscheidungspass'],
+'رادار الفرص الفائتة':['Missed-opportunity radar','Radar des occasions manquées','Радар упущенных возможностей','错失机会雷达','見逃し機会レーダー','놓친 기회 레이더','Radar verpasster Chancen'],
+'محاكي جيب الممول':['Taxpayer pocket simulator','Simulateur de poche du contribuable','Симулятор кармана налогоплательщика','纳税人钱包模拟','納税者ポケットシミュレーター','납세자 지갑 시뮬레이터','Taschen-Simulator für Steuerzahler'],
+'مؤشرات أراضٍ منشورة':['Published land indicators','Indicateurs fonciers publiés','Опубликованные показатели земли','已发布土地指标','公表土地指標','공개 토지 지표','Veröffentlichte Grundstücksindikatoren'],
+'السكن المدعوم لذوي الهمم':['Supported housing for people with disabilities','Logement aidé pour personnes handicapées','Поддерживаемое жильё для людей с инвалидностью','残障人士支持性住房','障がい者向け支援住宅','장애인을 위한 지원 주택','Gefördertes Wohnen für Menschen mit Behinderungen'],
+'قبل شراء عقار':['Before buying property','Avant d’acheter un bien','Перед покупкой недвижимости','购房前','不動産購入前','부동산 구매 전','Vor dem Immobilienkauf'],
+'قبل شراء أرض':['Before buying land','Avant d’acheter un terrain','Перед покупкой земли','购地前','土地購入前','토지 구매 전','Vor dem Grundstückskauf'],
+'للممول أو المستثمر':['For taxpayer or investor','Pour contribuable ou investisseur','Для налогоплательщика или инвестора','面向纳税人或投资者','納税者・投資家向け','납세자·투자자용','Für Steuerzahler oder Investoren'],
+'قرار الشراء':['Purchase decision','Décision d’achat','Решение о покупке','购买决策','購入判断','구매 결정','Kaufentscheidung'],
+'الأثر الضريبي':['Tax impact','Impact fiscal','Налоговое влияние','税务影响','税務影響','세금 영향','Steuerwirkung'],
+'السيناريو والتقرير':['Scenario & report','Scénario et rapport','Сценарий и отчёт','情景与报告','シナリオとレポート','시나리오 및 보고서','Szenario & Bericht'],
+'محاكاة رحلة البيع داخل المتصفح':['In-browser sale journey simulation','Simulation du parcours de vente dans le navigateur','Симуляция пути продажи в браузере','浏览器内销售流程模拟','ブラウザ内販売シミュレーション','브라우저 판매 시뮬레이션','Verkaufssimulation im Browser'],
+'قائمة جاهزية قطعة الأرض':['Land readiness checklist','Checklist de préparation du terrain','Чек-лист готовности участка','土地准备清单','土地準備チェックリスト','토지 준비 체크리스트','Checkliste zur Grundstücksbereitschaft'],
+'العقارات':['Real estate','Immobilier','Недвижимость','房地产','不動産','부동산','Immobilien'],
+'الأراضي':['Land','Terrains','Земля','土地','土地','토지','Grundstücke'],
+'النقل':['Transport','Transport','Транспорт','交通','交通','교통','Verkehr'],
+'خدمة ذوي الاحتياجات الخاصة':['Accessibility service','Service d’accessibilité','Сервис доступности','无障碍服务','アクセシビリティサービス','접근성 서비스','Barrierefreiheitsdienst'],
+'تنزيل البيانات والملفات':['Download data & files','Télécharger données et fichiers','Скачать данные и файлы','下载数据和文件','データとファイルをダウンロード','데이터 및 파일 다운로드','Daten & Dateien herunterladen'],
+'رسم بياني: سعر المتر حسب المدينة':['Chart: price per m² by city','Graphique : prix au m² par ville','График: цена за м² по городам','图表：各城市每平方米价格','グラフ：都市別㎡価格','차트: 도시별 ㎡ 가격','Diagramm: Preis pro m² nach Stadt'],
+'رسم بياني: شرائح قانون 6 لسنة 2025':['Chart: Law 6 of 2025 brackets','Graphique : tranches de la loi 6 de 2025','График: ставки закона 6 2025','图表：2025年第6号法税率档','グラフ：2025年法第6号の区分','차트: 2025년 법률 6 구간','Diagramm: Stufen des Gesetzes 6 von 2025'],
+'رسم القرار: الوسيط السعري':['Decision chart: price median','Graphique décision : médiane des prix','График решения: медиана цен','决策图表：价格中位数','意思決定グラフ：価格中央値','의사결정 차트: 가격 중앙값','Entscheidungsdiagramm: Preismedian'],
+'رسم القرار: سعر الصرف الشهري':['Decision chart: monthly exchange rate','Graphique décision : taux de change mensuel','График решения: месячный курс','决策图表：月汇率','意思決定グラフ：月次為替','의사결정 차트: 월 환율','Entscheidungsdiagramm: monatlicher Wechselkurs'],
+'رسم بياني: سيناريوهات السعر':['Chart: price scenarios','Graphique : scénarios de prix','График: ценовые сценарии','图表：价格情景','グラフ：価格シナリオ','차트: 가격 시나리오','Diagramm: Preisszenarien'],
+'رسم بياني: الإعلانات حسب المدينة':['Chart: listings by city','Graphique : annonces par ville','График: объявления по городам','图表：各城市房源数','グラフ：都市別掲載数','차트: 도시별 매물','Diagramm: Inserate nach Stadt'],
+'رسم بياني: خطأ النماذج':['Chart: model error','Graphique : erreur des modèles','График: ошибка моделей','图表：模型误差','グラフ：モデル誤差','차트: 모델 오차','Diagramm: Modellfehler']};
+const LANG_IDX={en:0,fr:1,ru:2,zh:3,ja:4,ko:5,de:6};
+function applyTextMap(lang){const idx=LANG_IDX[lang];if(idx===undefined)return;const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);nodes.forEach(n=>{const key=n.nodeValue.trim();if(TEXT_MAP[key])n.nodeValue=n.nodeValue.replace(key,TEXT_MAP[key][idx])});document.querySelectorAll('option').forEach(o=>{const key=o.textContent.trim();if(TEXT_MAP[key])o.textContent=TEXT_MAP[key][idx]})}
+const oldApplyLang=applyLang;applyLang=function(lang){oldApplyLang(lang);applyTextMap(lang);renderCharts()};
+const oldInitRender=renderOfferings;renderOfferings=function(){oldInitRender();renderCharts()};
 init().catch(err=>{$('valuationResult').textContent='تعذر تحميل بيانات العرض. حدّث الصفحة وحاول مرة أخرى.';console.error(err)});
