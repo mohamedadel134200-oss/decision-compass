@@ -788,3 +788,9 @@ try{const _nsb=document.getElementById('navShowBtn');if(_nsb)_nsb.addEventListen
 
 try{const _pa=document.getElementById('area');if(_pa)_pa.addEventListener('input',()=>{state.userArea=+_pa.value})}catch(e){}
 try{const _upd=()=>{const el=document.getElementById('pinMetroResult');if(!el)return;const nm=nearestMetro(state.coveredCity||'New Cairo');el.textContent=nm?`أقرب محطة مترو: ${currentLang==='ar'?nm.s.name_ar:nm.s.name_en} على بعد ${nm.km.toFixed(1)} كم${nm.fromPin?' من موقع العقار':' من مركز المدينة'}.`:'أدخل إحداثيات موقع العقار لعرض أقرب محطة.'};['pinLat','pinLon'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',_upd)});_upd()}catch(e){}
+
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='navShowBtn'){document.body.classList.remove('nav-hidden');const nt=document.getElementById('navToggle');if(nt)nt.textContent='إخفاء الأقسام'}});
+
+function _hav(a,b,c,d){const R=6371,r=x=>x*Math.PI/180;const h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function _updPin(){const el=document.getElementById('pinMetroResult');if(!el||!DATA||!DATA.metro_stations)return;const plat=parseFloat(document.getElementById('pinLat')?.value),plon=parseFloat(document.getElementById('pinLon')?.value);if(!isFinite(plat)||!isFinite(plon)){el.textContent='أدخل إحداثيات موقع العقار لعرض أقرب محطة مترو.';return}let best=null;for(const s of DATA.metro_stations){const km=_hav(plat,plon,s.lat,s.lon);if(!best||km<best.km)best={s,km}}el.textContent=`أقرب محطة مترو من موقع العقار: ${best.s.name_ar} (خط ${best.s.line}) على بعد ${best.km.toFixed(1)} كم.`}
+document.addEventListener('input',e=>{if(e.target&&(e.target.id==='pinLat'||e.target.id==='pinLon'))_updPin()});
