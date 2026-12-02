@@ -90,7 +90,7 @@ $('motionBtn').addEventListener('click',()=>{document.body.classList.toggle('red
 $('menuBtn').addEventListener('click',()=>document.body.classList.toggle('menu-open'));$('navToggle').addEventListener('click',()=>{const c=document.body.classList.toggle('nav-hidden');$('navToggle').textContent=localizeText(c?'إظهار الأقسام':'إخفاء الأقسام')});
 $('overlay').addEventListener('click',()=>document.body.classList.remove('menu-open'));
 const VIEW_IDS=['home','valuation','tax','compass','creative','offerings','procedures','investor','land','coverage','method','account'];
-function showView(id){if(!VIEW_IDS.includes(id))id='home';document.body.classList.toggle('nav-collapsed',id!=='home');const nt=$('navToggle');if(nt)nt.textContent=localizeText(id!=='home'?'إظهار الأقسام':'إخفاء الأقسام');document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('view-active',el.dataset.view===id));document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));document.body.classList.remove('menu-open');if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);window.scrollTo(0,0)}
+function showView(id){if(!VIEW_IDS.includes(id))id='home';const nt=$('navToggle');if(nt)nt.textContent=localizeText(document.body.classList.contains('nav-hidden')?'إظهار الأقسام':'إخفاء الأقسام');document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('view-active',el.dataset.view===id));document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));document.body.classList.remove('menu-open');if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);window.scrollTo(0,0)}
 document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{const id=a.getAttribute('href').slice(1);if(VIEW_IDS.includes(id)){e.preventDefault();showView(id)}}));
 window.addEventListener('hashchange',()=>showView(location.hash.slice(1)||'home'));
 showView(location.hash.slice(1)||'home');
@@ -785,3 +785,6 @@ const oldInitRender=renderOfferings;renderOfferings=function(){oldInitRender();r
 init().then(()=>{try{renderCharts();renderMarketOutlook();renderMarketContext();updateCreativeFromValuation()}catch(e){console.error(e)}}).catch(err=>{$('valuationResult').textContent='تعذر تحميل بيانات العرض. حدّث الصفحة وحاول مرة أخرى.';console.error(err)});setTimeout(()=>{try{renderCharts()}catch(e){}},1200);
 
 try{const _nsb=document.getElementById('navShowBtn');if(_nsb)_nsb.addEventListener('click',()=>{document.body.classList.remove('nav-hidden')})}catch(e){}
+
+try{const _pa=document.getElementById('area');if(_pa)_pa.addEventListener('input',()=>{state.userArea=+_pa.value})}catch(e){}
+try{const _upd=()=>{const el=document.getElementById('pinMetroResult');if(!el)return;const nm=nearestMetro(state.coveredCity||'New Cairo');el.textContent=nm?`أقرب محطة مترو: ${currentLang==='ar'?nm.s.name_ar:nm.s.name_en} على بعد ${nm.km.toFixed(1)} كم${nm.fromPin?' من موقع العقار':' من مركز المدينة'}.`:'أدخل إحداثيات موقع العقار لعرض أقرب محطة.'};['pinLat','pinLon'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',_upd)});_upd()}catch(e){}
