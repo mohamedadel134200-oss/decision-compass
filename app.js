@@ -789,7 +789,7 @@ init().then(()=>{try{renderCharts();renderMarketOutlook();renderMarketContext();
 try{const _nsb=document.getElementById('navShowBtn');if(_nsb)_nsb.addEventListener('click',()=>{document.body.classList.remove('nav-hidden')})}catch(e){}
 
 try{const _pa=document.getElementById('area');if(_pa)_pa.addEventListener('input',()=>{state.userArea=+_pa.value})}catch(e){}
-try{const _upd=()=>{const el=document.getElementById('pinMetroResult');if(!el)return;const nm=nearestMetro(state.coveredCity||'New Cairo');el.textContent=nm?`أقرب محطة مترو: ${currentLang==='ar'?nm.s.name_ar:nm.s.name_en} على بعد ${nm.km.toFixed(1)} كم${nm.fromPin?' من موقع العقار':' من مركز المدينة'}.`:'أدخل إحداثيات موقع العقار لعرض أقرب محطة.'};['pinLat','pinLon'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',_upd)});_upd()}catch(e){}
+try{const _upd=()=>_updPin();['pinLat','pinLon'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',_upd)});_upd()}catch(e){}
 
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='navShowBtn'){document.body.classList.remove('nav-hidden');const nt=document.getElementById('navToggle');if(nt)nt.textContent='إخفاء الأقسام'}});
 
