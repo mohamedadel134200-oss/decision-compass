@@ -4,7 +4,12 @@
    sale prices; explicit no-data states. */
 (function(){
 'use strict';
-const B=()=> (typeof DATA!=='undefined' && DATA && DATA.bundle) ? DATA.bundle : null;
+let BD=null;
+const B=()=> BD || ((typeof DATA!=='undefined' && DATA && DATA.bundle) ? DATA.bundle : null);
+let loadTries=0;
+function loadBundle(){if(B()){onBundleReady();return}
+ loadTries++;
+ fetch('data.json',{cache:'reload'}).then(r=>r.json()).then(d=>{if(d&&d.bundle){BD=d.bundle;onBundleReady()}else if(loadTries<8)setTimeout(loadBundle,600)}).catch(()=>{if(loadTries<8)setTimeout(loadBundle,600)});}
 const el=id=>document.getElementById(id);
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:null};
 const fmtB=n=>Math.round(Number(n||0)).toLocaleString('ar-EG');
@@ -35,7 +40,7 @@ function renderConfidence(){const out=el('bundleConfidence');if(!out)return;cons
 function flagComparables(){const out=el('bundleFlags');if(!out)return;const rows=(state.comparablesRows||[]);if(!rows.length){out.textContent='';return}
  const pps=rows.map(r=>+r.median_price_per_sqm_egp).filter(x=>x>0).sort((a,b)=>a-b);const med=pps[Math.floor(pps.length/2)]||0;
  const notes=[];rows.forEach(r=>{const p=+r.median_price_per_sqm_egp;if(med&&Math.abs(p-med)/med>0.6)notes.push(`${esc(r.compoundName||r.district||'مماثل')}: سعر متر ${fmtB(p)} جنيه ينحرف ${Math.abs((p-med)/med*100).toFixed(0)}% عن وسيط المماثلات ${fmtB(med)} — تنبيه مراجعة لا حذف.`)});
- const q=B().listing_quality;out.innerHTML=(notes.length?notes.join('<br>'):'لا شذوذ ظاهر في سعر متر المماثلات المعروضة.')+`<br><span class="muted">جودة البيانات الكلية: ${q.near_duplicate_groups} مجموعة شبه مكررة و${q.iqr_outlier_candidates} مرشح شاذ من ${q.raw_rows} صفًا خامًا؛ التنبيهات للمراجعة ولا تحذف أي مماثل.</span>`;}
+ const q=B()?.listing_quality;out.innerHTML=(notes.length?notes.join('<br>'):'لا شذوذ ظاهر في سعر متر المماثلات المعروضة.')+(q?`<br><span class="muted">جودة البيانات الكلية: ${q.near_duplicate_groups} مجموعة شبه مكررة و${q.iqr_outlier_candidates} مرشح شاذ من ${q.raw_rows} صفًا خامًا؛ التنبيهات للمراجعة ولا تحذف أي مماثل.</span>`:'');}
 function snapshot(){const v=state.valuation;if(!v)return null;const asking=num(el('asking')?.value)||0;const price=asking>0?asking:v.estimate;const p=pinInfo();
  return {city:v.cityAr,district:v.district,area:v.area,estimate:v.estimate,low:v.low,high:v.high,ppsqm:v.ppsqm,tax:price*0.025,price,metro:p?null:null,mono:p?p.mono.km:null,lrt:p?p.lrt.km:null,nile:p?p.nile:null,type:el('ptype')?.value||''};}
 let savedA=null,savedB=null;
@@ -48,12 +53,12 @@ function renderCost(){const out=el('bundleCost');if(!out)return;const v=state.va
  const yrs=num(el('years')?.value)||0,down=num(el('down')?.value)||0,disc=(num(el('discount')?.value)||0)/100;let pvTxt='لا تقسيط مدخل.';
  if(yrs>0){const dp=price*down/100;const m=(price-dp)/(yrs*12);const r=disc/12;const pv=r>0?dp+m*(1-Math.pow(1+r,-yrs*12))/r:price;pvTxt=`القيمة الحالية للتقسيط (تقديري): ${fmtB(pv)} جنيه؛ مقدم ${fmtB(dp)} وقسط اسمي ${fmtB(m)} شهريًا.`}
  out.innerHTML=`السعر الأساسي: ${fmtB(price)} جنيه (${asking>0?'سعر مطلوب مدخل':'تقدير المنصة'}). ضريبة التصرفات التقديرية: ${fmtB(tax)} جنيه تُسدد خلال 60 يومًا عند الانطباق (تقديري — النص الموثق). ${pvTxt} رسوم الإجراءات والصيانة: حسب الجهة والكراسة، لا رقم عام موثق هنا. بلا أي حكم على القدرة الشرائية أو الدخل.`;}
-function renderDocs(){const sel=el('bundleDocCase'),out=el('bundleDocs');if(!sel||!out)return;const b=B();const r=b.procedures[+sel.value];if(!r){out.textContent='اختر حالة.';return}
+function renderDocs(){const sel=el('bundleDocCase'),out=el('bundleDocs');if(!sel||!out)return;const b=B();if(!b){out.textContent='جارٍ تحميل حالات المستندات…';return}const r=b.procedures[+sel.value];if(!r){out.textContent='اختر حالة.';return}
  out.innerHTML=`<b>${esc((window.__caseAr&&window.__caseAr[r.case])||r.case)}</b> — الجهة: ${esc(r.authority)}. المستندات/الأدلة: ${esc(r.docs)}. ${r.next?'الخطوة التالية: '+esc(r.next)+'. ':''}<span class="muted">المصدر: ${esc(r.source)}؛ فُحص ${esc(r.checked)}؛ ${esc(r.limits)}</span>`;}
-function renderAlerts(){const out=el('bundleAlerts');if(!out)return;const b=B();const watch=(el('city')?.selectedOptions?.[0]?.textContent)||'';
+function renderAlerts(){const out=el('bundleAlerts');if(!out)return;const b=B();if(!b){out.textContent='جارٍ تحميل التنبيهات…';return}const watch=(el('city')?.selectedOptions?.[0]?.textContent)||'';
  out.innerHTML=b.alerts.map(a=>`<p>• <b>${esc(a.item)}</b> — ${esc(a.status)}. <span class="muted">المصدر: ${esc(a.source)}؛ فُحص ${esc(a.checked)}؛ ${esc(a.limits)}</span></p>`).join('')+`<p class="muted">تنبيهات داخل الجلسة فقط بلا بريد. أي طرح NUCA يحتاج إعادة تحقق حي من المصدر الرسمي والكراسة قبل الاعتماد.${watch?' المنطقة المحفوظة حاليًا في النموذج: '+esc(watch)+'.':''}</p>`;}
 function heatColor(v,min,max){const t=max>min?(v-min)/(max-min):0.5;const hue=45-t*35;const li=88-t*38;return `hsl(${hue} 70% ${li}%)`}
-function renderHeat(){const grid=el('bundleHeatmap');if(!grid)return;const b=B();const layer=el('bundleHeatLayer')?.value||'price';
+function renderHeat(){const grid=el('bundleHeatmap');if(!grid)return;const b=B();if(!b){grid.innerHTML='<div class="heat-cell nodata">جارٍ تحميل بيانات الخريطة الحرارية…</div>';return}const layer=el('bundleHeatLayer')?.value||'price';
  if(layer==='transport'){grid.innerHTML=b.transport34.map(s=>`<button type="button" class="heat-cell" data-t="${esc(s.name_ar)}|${esc(s.system)}"><b>${esc(s.name_ar)}</b><br>${s.system==='LRT'?'قطار كهربائي خفيف':'مونوريل شرق النيل'} — عامل ومؤكد OSM</button>`).join('');grid.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{el('bundleHeatDetail').textContent=x.dataset.t+' — إحداثي مؤكد من OSM (ODbL مع إسناد). مونوريل غرب النيل غير مؤكد التشغيل ولا يُرسمل.'});return}
  const cities=b.heatmap.filter(r=>r.level==='city');const vals=cities.map(r=>r.ppsqm);const min=Math.min(...vals),max=Math.max(...vals);
  grid.innerHTML=cities.map(r=>{const thin=r.n<20;const nodata=layer==='nodata'&&!thin;const bg=layer==='nodata'?(thin?'#e5e7eb':'#f8f5ea'):heatColor(r.ppsqm,min,max);
@@ -61,12 +66,13 @@ function renderHeat(){const grid=el('bundleHeatmap');if(!grid)return;const b=B()
  grid.querySelectorAll('[data-h]').forEach(x=>x.onclick=()=>{const r=cities.find(c=>c.city===x.dataset.h);const ds=b.heatmap.filter(d=>d.level==='district'&&d.city===r.city).slice(0,6).map(d=>`${esc(d.district)}: ${fmtB(d.ppsqm)} جنيه/م² (ن=${d.n})`).join('؛ ');el('bundleHeatDetail').innerHTML=`${esc((DATA.city_ar&&DATA.city_ar[r.city])||r.city)}: وسيط ${fmtB(r.ppsqm)} جنيه/م² من ${r.n} إعلان طلب. ${ds?'أحياء: '+ds+'.':''} الأساس أسعار طلب من 906 إعلانات منقاة.`});}
 function areaBand(a){return a<150?'under_150_m2':a<250?'150_249_m2':'250_m2_plus'}
 const LOC_AR={'Cairo':'القاهرة','Alexandria':'الإسكندرية','Giza':'الجيزة','New Cairo':'القاهرة الجديدة','Heliopolis':'مصر الجديدة','Zamalek':'الزمالك','Maadi':'المعادي','Manial':'المنيل','Marg':'المرج','Mansoura':'المنصورة','Tanta':'طنطا','Hurghada':'الغردقة','Sharm El Sheikh':'شرم الشيخ','Sheikh Zayed':'الشيخ زايد','6th of October':'6 أكتوبر','Fifth Settlement':'التجمع الخامس','Mohandessin':'المهندسين','Egypt':'مصر','city centre':'وسط المدينة','outside centre':'خارج المركز','not_stated':'غير مذكور'};function locAr(l){let x=String(l);for(const k of Object.keys(LOC_AR).sort((a,b)=>b.length-a.length))x=x.split(k).join(LOC_AR[k]);return x.replace('Cairo - ','القاهرة — ').replace('Alexandria - ','الإسكندرية — ')}
-function renderRent(){const out=el('rentResult');if(!out)return;const b=B();const loc=el('rentLoc').value,rooms=el('rentRooms').value,fur=el('rentFurnished').value,area=num(el('rentArea').value)||120;
+function renderRent(){const out=el('rentResult');if(!out)return;const b=B();if(!b){out.textContent='جارٍ تحميل شرائح الإيجار…';return}const loc=el('rentLoc').value,rooms=el('rentRooms').value,fur=el('rentFurnished').value,area=num(el('rentArea').value)||120;
  let rows=b.rent_segments.filter(r=>r.location===loc&&r.use!=='do_not_use');
  if(rooms!=='any')rows=rows.filter(r=>r.rooms===rooms);
  if(fur!=='any')rows=rows.filter(r=>r.furnished===fur);
  const band=areaBand(area);const bandRows=rows.filter(r=>r.area_band===band||r.area_band==='not_stated');
  if(bandRows.length)rows=bandRows;
+ const rank=r=>r.use==='indicative_unfurnished_benchmark'?0:r.use==='indicative_citation'?1:2;rows=rows.slice().sort((a,b)=>rank(a)-rank(b));
  if(!rows.length){out.textContent='لا بيانات كافية لهذه الشريحة — لا رقم مستعار من موقع أو غرف أو تأثيث آخر.';return}
  const r=rows[0];let main='';
  if(r.per_m2){main=`إيجار شهري استرشادي: <b>${fmtB(r.per_m2*area)} جنيه</b> على أساس ${r.per_m2} جنيه/م² × ${area} م²`}
@@ -76,29 +82,39 @@ function renderRent(){const out=el('rentResult');if(!out)return;const b=B();cons
  const hasF=matched.some(x=>x.furnished==='furnished'),hasU=matched.some(x=>x.furnished==='unfurnished');
  const eff=(hasF&&hasU)?'أثر التأثيث قابل للمقارنة داخل هذه الشريحة من المصدر نفسه.':'أثر التأثيث لا يُحسب هنا لغياب طرفي المقارنة في الشريحة نفسها.';
  out.innerHTML=`${main}. الموقع: ${esc(locAr(r.location))}؛ الغرف: ${esc(r.rooms==='not_stated'?'غير مذكور في المصدر':r.rooms)}؛ فئة المساحة: ${esc(r.area_band==='not_stated'?'غير مذكورة في المصدر':r.area_band)}؛ التأثيث: ${esc(r.furnished==='furnished'?'مفروش':r.furnished==='unfurnished'?'غير مفروش':'غير مذكور في المصدر')}. ${eff} <span class="muted">المصدر: ${esc(r.source)}؛ الفترة: ${esc(r.period)}؛ العينة: ${esc(r.n)}؛ الثقة: ${esc(r.confidence)}؛ أسعار طلب استرشادية لا إحصاء رسمي ولا نموذج إيجار مدرب.</span>`;}
-function printReport(){const v=state.valuation;const pr=el('printReport');if(!v){pr.innerHTML='<h1>بوصلة القرار</h1><p>لا توجد نتيجة تقييم بعد.</p>';window.print();return}
- const p=pinInfo();pr.innerHTML=`<h1>بوصلة القرار — تقرير تقييم</h1><p>من البيانات إلى الرؤية .. ومن الرؤية إلى القرار</p><table><tr><th>البند</th><th>القيمة</th></tr><tr><td>المدينة</td><td>${esc(v.cityAr)}</td></tr><tr><td>المساحة</td><td>${v.area} م²</td></tr><tr><td>التقدير</td><td>${fmtB(v.estimate)} جنيه</td></tr><tr><td>النطاق</td><td>${fmtB(v.low)} إلى ${fmtB(v.high)} جنيه</td></tr><tr><td>سعر المتر التقديري</td><td>${fmtB(v.ppsqm)} جنيه</td></tr><tr><td>ضريبة التصرفات التقديرية</td><td>${fmtB(v.estimate*0.025)} جنيه خلال 60 يومًا عند الانطباق</td></tr>${p?`<tr><td>النقل والنيل</td><td>مونوريل ${p.mono.km.toFixed(1)} كم؛ قطار خفيف ${p.lrt.km.toFixed(1)} كم؛ نيل ${p.nile.toFixed(1)} كم</td></tr>`:''}</table><p>${esc(el('bundleConfidence')?.textContent||'')}</p><p>الأساس أسعار طلب لا صفقات منفذة؛ النتيجة استرشادية ولا تغني عن فحص العقار والمستندات. © OpenStreetMap contributors (ODbL) لطبقات النقل والنيل والخدمات.</p>`;window.print();}
-function wizard(){const steps=[['city','اختر المدينة من القائمة ثم اضغط متابعة'],['area','أدخل المساحة بالمتر'],['beds','أدخل عدد الغرف']];let i=0;
- const speakT=t=>{try{if(typeof speak==='function')speak(t)}catch(e){}};
- const ask=()=>{if(i>=steps.length){speakT('جارٍ حساب التقييم');el('valuationForm').requestSubmit();setTimeout(()=>{renderConfidence();speakT(el('valuationResult')?.textContent||'')},300);return}
-  const [id,msg]=steps[i];speakT(msg);el(id)?.focus();i++;setTimeout(ask,1200)};
- ask();}
+function printReport(){const v=(typeof state!=='undefined')?state.valuation:null;const pr=el('printReport');if(!pr)return;
+ if(!v){pr.innerHTML='<h1>بوصلة القرار</h1><p>لا توجد نتيجة تقييم بعد — احسب تقييمًا أولًا ثم اطبع التقرير.</p>';pr.classList.add('show');pr.scrollIntoView();return}
+ const p=pinInfo();pr.innerHTML=`<h1>بوصلة القرار — تقرير تقييم</h1><p>من البيانات إلى الرؤية .. ومن الرؤية إلى القرار</p><table><tr><th>البند</th><th>القيمة</th></tr><tr><td>المدينة</td><td>${esc(v.cityAr)}</td></tr><tr><td>المساحة</td><td>${v.area} م²</td></tr><tr><td>التقدير</td><td>${fmtB(v.estimate)} جنيه</td></tr><tr><td>النطاق</td><td>${fmtB(v.low)} إلى ${fmtB(v.high)} جنيه</td></tr><tr><td>سعر المتر التقديري</td><td>${fmtB(v.ppsqm)} جنيه</td></tr><tr><td>ضريبة التصرفات التقديرية</td><td>${fmtB(v.estimate*0.025)} جنيه خلال 60 يومًا عند الانطباق</td></tr>${p?`<tr><td>النقل والنيل</td><td>مونوريل ${p.mono.km.toFixed(1)} كم؛ قطار خفيف ${p.lrt.km.toFixed(1)} كم؛ نيل ${p.nile.toFixed(1)} كم</td></tr>`:''}</table><p>${esc(el('bundleConfidence')?.textContent||'')}</p><p>الأساس أسعار طلب لا صفقات منفذة؛ النتيجة استرشادية ولا تغني عن فحص العقار والمستندات. © OpenStreetMap contributors (ODbL) لطبقات النقل والنيل والخدمات.</p>`;
+ pr.classList.add('show');pr.scrollIntoView();setTimeout(()=>window.print(),60);}
+let wizStep=-1;
+function wizardBox(){let box=el('bundleWizardStep');if(!box){box=document.createElement('div');box.id='bundleWizardStep';box.className='result';box.setAttribute('aria-live','polite');el('valuationForm')?.appendChild(box)}return box}
+function speakVisible(t){const box=wizardBox();box.textContent=t;
+ if(!('speechSynthesis' in window)){box.textContent=t+' (النطق الصوتي غير متاح في هذا المتصفح؛ تابع نصيًا من الخانة المحددة.)';return}
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-EG';speechSynthesis.speak(u)}catch(e){box.textContent=t+' (تعذر تشغيل النطق الصوتي؛ تابع نصيًا.)'}}
+function wizard(){const steps=[['city','الخطوة 1 من 4: اختر المدينة من قائمة المدينة، ثم اضغط «التالي» في المعالج.'],['area','الخطوة 2 من 4: أدخل المساحة بالمتر المربع، ثم اضغط «التالي».'],['beds','الخطوة 3 من 4: أدخل عدد الغرف، ثم اضغط «التالي».']];
+ const box=wizardBox();wizStep=0;
+ const show=()=>{if(wizStep>=steps.length){speakVisible('الخطوة 4 من 4: جارٍ حساب التقييم الآن.');el('valuationForm')?.requestSubmit();setTimeout(()=>{renderConfidence();renderCost();flagComparables();speakVisible('النتيجة: '+(el('valuationResult')?.textContent||''))},400);return}
+  const [id,msg]=steps[wizStep];speakVisible(msg);el(id)?.focus();
+  let btn=el('bundleWizardNext');if(!btn){btn=document.createElement('button');btn.type='button';btn.id='bundleWizardNext';btn.className='btn-soft';btn.textContent='التالي';box.after(btn);btn.addEventListener('click',()=>{wizStep++;show()})}};
+ show();}
 function afterValuation(){setTimeout(()=>{renderConfidence();flagComparables();renderCost();renderPin()},50)}
-function init(){const b=B();if(!b){setTimeout(init,150);return}
- const locs=[...new Set(b.rent_segments.map(r=>r.location))].sort();el('rentLoc').innerHTML=locs.map(l=>`<option value="${esc(l)}">${esc(locAr(l))}</option>`).join('');
- const CASE_AR={'Sale registration':'تسجيل البيع','Inheritance registration':'تسجيل الميراث','State land verification':'التحقق من أرض الدولة','Supported housing':'الإسكان المدعوم','Disposal tax':'ضريبة التصرفات','Inherited apartment sale registration':'بيع شقة موروثة','Property registration general':'تسجيل العقار عام','Registration request file':'ملف طلب التسجيل'};window.__caseAr=CASE_AR;el('bundleDocCase').innerHTML=b.procedures.map((r,i)=>`<option value="${i}">${esc(CASE_AR[r.case]||r.case)}</option>`).join('');
- ['pinLat','pinLon'].forEach(id=>el(id)?.addEventListener('input',renderPin));
- el('valuationForm')?.addEventListener('submit',afterValuation);
- el('rentForm')?.addEventListener('submit',()=>setTimeout(renderRent,0));
- ['rentLoc','rentRooms','rentFurnished','rentArea'].forEach(id=>el(id)?.addEventListener('change',renderRent));
- el('bundleHeatLayer')?.addEventListener('change',renderHeat);
- el('bundleDocCase')?.addEventListener('change',renderDocs);
- el('bundleSaveA')?.addEventListener('click',()=>{savedA=snapshot();renderCompare()});
- el('bundleSaveB')?.addEventListener('click',()=>{savedB=snapshot();renderCompare()});
- el('bundlePrintBtn')?.addEventListener('click',printReport);
- el('bundleWizardBtn')?.addEventListener('click',wizard);
- renderPin();renderHeat();renderDocs();renderAlerts();renderRent();
+let lastSig='';
+function watchState(){const v=(typeof state!=='undefined')?state.valuation:null;const sig=(v?v.estimate+'|'+v.area+'|'+v.cityAr:'')+'#'+(el('pinLat')?.value||'')+'#'+(el('pinLon')?.value||'')+'#'+(el('asking')?.value||'');
+ if(sig!==lastSig){lastSig=sig;renderConfidence();flagComparables();renderCost();renderPin();if(savedA||savedB)renderCompare()}}
+function onBundleReady(){const b=B();if(!b)return;
+ const locs=[...new Set(b.rent_segments.map(r=>r.location))].sort();const rl=el('rentLoc');if(rl&&rl.options.length<2)rl.innerHTML=locs.map(l=>`<option value="${esc(l)}">${esc(locAr(l))}</option>`).join('');
+ const CASE_AR={'Sale registration':'تسجيل البيع','Inheritance registration':'تسجيل الميراث','State land verification':'التحقق من أرض الدولة','Supported housing':'الإسكان المدعوم','Disposal tax':'ضريبة التصرفات','Inherited apartment sale registration':'بيع شقة موروثة','Property registration general':'تسجيل العقار عام','Registration request file':'ملف طلب التسجيل'};window.__caseAr=CASE_AR;const dc=el('bundleDocCase');if(dc&&dc.options.length<1)dc.innerHTML=b.procedures.map((r,i)=>`<option value="${i}">${esc(CASE_AR[r.case]||r.case)}</option>`).join('');
+ renderPin();renderHeat();renderDocs();renderAlerts();renderRent();renderConfidence();renderCost();
  window.__bundle={pinInfo,renderRent,renderHeat,renderConfidence,snapshot,nileKm,counts:{heat:b.heatmap.length,trans:b.transport34.length,rent:b.rent_segments.length,poi:b.poi_points.length,nile:b.nile_lines.length}};
+}
+function init(){
+ document.addEventListener('input',e=>{if(e.target&&(e.target.id==='pinLat'||e.target.id==='pinLon'))renderPin()});
+ document.addEventListener('submit',e=>{if(e.target&&e.target.id==='valuationForm')afterValuation();if(e.target&&e.target.id==='rentForm')setTimeout(renderRent,0)});
+ document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(['rentLoc','rentRooms','rentFurnished','rentArea'].includes(id))renderRent();if(id==='bundleHeatLayer')renderHeat();if(id==='bundleDocCase')renderDocs()});
+ document.addEventListener('click',e=>{const id=e.target&&e.target.id;if(id==='bundleSaveA'){savedA=snapshot();renderCompare()}if(id==='bundleSaveB'){savedB=snapshot();renderCompare()}if(id==='bundlePrintBtn')printReport();if(id==='bundleWizardBtn')wizard()});
+ window.addEventListener('hashchange',()=>{renderHeat();renderAlerts();renderDocs()});
+ setInterval(watchState,500);
+ loadBundle();
 }
 document.addEventListener('DOMContentLoaded',init);
 })();
