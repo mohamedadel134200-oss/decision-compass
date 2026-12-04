@@ -13,8 +13,11 @@ function loadBundle(){if(B()){onBundleReady();return}
  fetch('data.json',{cache:'reload'}).then(r=>r.json()).then(d=>{FULL=d;if(d&&d.bundle){BD=d.bundle;onBundleReady()}else if(loadTries<8)setTimeout(loadBundle,600);else renderRent()}).catch(()=>{if(loadTries<8)setTimeout(loadBundle,600);else renderRent()});}
 const el=id=>document.getElementById(id);
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:null};
+const moneyNum=v=>{const s=String(v??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,\s]/g,'').replace(/[^0-9.\-]/g,'');const n=Number(s);return isFinite(n)?n:null};
 const fmtB=n=>Math.round(Number(n||0)).toLocaleString((typeof LOCALES!=='undefined'&&LOCALES[document.documentElement.lang])||'ar-EG');
 const stName=s=>document.documentElement.lang==='ar'?s.name_ar:(s.name_en||s.name_ar);
+const DISTRICT_CITY_GUARD_B={'El Mandara':['Alexandria','North Coast']};
+const heatDistrictAllowed=r=>{const allowed=DISTRICT_CITY_GUARD_B[r?.district];return !allowed||allowed.includes(r.city)};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hav(a,b,c,d){const R=6371,r=x=>x*Math.PI/180;const h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function nearest(lat,lon,arr){let best=null;for(const s of arr){const km=hav(lat,lon,s.lat,s.lon);if(!best||km<best.km)best={s,km}}return best}
@@ -46,7 +49,7 @@ function flagComparables(){const out=el('bundleFlags');if(!out)return;const rows
 function confidenceOf(v){const rows=(state.comparablesRows||[]);const nComp=rows.reduce((a,r)=>a+(+r.n_listings||0),0);const type=el('ptype')?.value||'Apartment';const e=segErr(type,v.estimate);
  return {type,rows:rows.length,nComp,width:((v.high-v.low)/v.estimate*100).toFixed(0),band:e?e.band:bandOf(v.estimate),t:e&&e.t?{mdape:e.t.mdape,n:e.t.n}:null,h:e&&e.h?{mdape:e.h.mdape,n:e.h.n}:null,bb:e&&e.bb?{mdape:e.bb.mdape,n:e.bb.n}:null};}
 function confText(x){const c=x&&x.conf;if(!c)return 'غير متاح';const part=o=>o?o.mdape+'% (ن='+o.n+')':'غير متاح';return `وسيط خطأ ${part(c.t)} عشوائيًا، و${part(c.h)} بحجب الكمبوندات؛ ${BAND_AR[c.band]||''}: ${part(c.bb)}؛ مماثلات ${c.rows} مجموعة (${c.nComp} إعلانًا)؛ الأساس أسعار طلب لا صفقات منفذة`;}
-function snapshot(){const v=state.valuation;if(!v)return null;const asking=num(el('asking')?.value)||0;const price=asking>0?asking:v.estimate;const p=pinInfo();
+function snapshot(){const v=state.valuation;if(!v)return null;const asking=moneyNum(el('asking')?.value)||0;const price=asking>0?asking:v.estimate;const p=pinInfo();
  return {city:v.cityAr,district:v.district,area:v.area,estimate:v.estimate,low:v.low,high:v.high,ppsqm:v.ppsqm,tax:price*0.025,price,metro:p?null:null,mono:p?p.mono.km:null,lrt:p?p.lrt.km:null,nile:p?p.nile:null,type:el('ptype')?.value||'',conf:confidenceOf(v)};}
 let savedA=null,savedB=null;
 function renderCompare(){const out=el('bundleCompare');if(!out)return;if(!savedA||!savedB){out.textContent=savedA||savedB?'حُفظت نتيجة واحدة؛ احفظ الثانية للمقارنة.':'احفظ نتيجتين لمقارنة عقارين.';return}
@@ -54,7 +57,7 @@ function renderCompare(){const out=el('bundleCompare');if(!out)return;if(!savedA
  out.innerHTML='<table><thead><tr><th>البند</th><th>العقار أ</th><th>العقار ب</th></tr></thead><tbody>'+
  row('المدينة والمساحة',x=>`${esc(x.city)} — ${x.area} م²`)+row('التقدير',x=>fmtB(x.estimate)+' جنيه')+row('النطاق',x=>fmtB(x.low)+' إلى '+fmtB(x.high))+row('سعر المتر',x=>fmtB(x.ppsqm)+' جنيه')+row('ضريبة التصرفات التقديرية 2.5%',x=>fmtB(x.tax)+' جنيه')+row('مونوريل/قطار خفيف/نيل (كم)',x=>[x.mono,x.lrt,x.nile].map(v=>v===null?'غير مدخل':v.toFixed(1)).join(' / '))+row('الثقة — خطأ النموذج مقابل أسعار طلب',x=>confText(x))+'</tbody></table><p class="muted">المقارنة تعرض أرقام النتيجتين كما حُسبتا دون تغيير؛ الأساس أسعار طلب.</p>';}
 function renderCost(){const out=el('bundleCost');if(!out)return;const v=state.valuation;if(!v){out.textContent='احسب تقييمًا لعرض تكلفة القرار: السعر، ضريبة التصرفات التقديرية ومهلتها، والقيمة الحالية للتقسيط عند وجوده. بلا أي حكم قدرة شرائية.';return}
- const asking=num(el('asking')?.value)||0;const price=asking>0?asking:v.estimate;const tax=price*0.025;
+ const asking=moneyNum(el('asking')?.value)||0;const price=asking>0?asking:v.estimate;const tax=price*0.025;
  const yrs=num(el('years')?.value)||0,down=num(el('down')?.value)||0,disc=(num(el('discount')?.value)||0)/100;let pvTxt='لا تقسيط مدخل.';
  if(yrs>0){const dp=price*down/100;const m=(price-dp)/(yrs*12);const r=disc/12;const pv=r>0?dp+m*(1-Math.pow(1+r,-yrs*12))/r:price;pvTxt=`القيمة الحالية للتقسيط (تقديري): ${fmtB(pv)} جنيه؛ مقدم ${fmtB(dp)} وقسط اسمي ${fmtB(m)} شهريًا.`}
  out.innerHTML=`السعر الأساسي: ${fmtB(price)} جنيه (${asking>0?'سعر مطلوب مدخل':'تقدير المنصة'}). ضريبة التصرفات التقديرية: ${fmtB(tax)} جنيه تُسدد خلال 60 يومًا عند الانطباق (تقديري — النص الموثق). ${pvTxt} رسوم الإجراءات والصيانة: حسب الجهة والكراسة، لا رقم عام موثق هنا. بلا أي حكم على القدرة الشرائية أو الدخل.`;}
@@ -96,7 +99,7 @@ function renderHeat(){const grid=el('bundleHeatmap');if(!grid)return;const b=B()
  const cities=b.heatmap.filter(r=>r.level==='city');const vals=cities.map(r=>r.ppsqm);const min=Math.min(...vals),max=Math.max(...vals);
  grid.innerHTML=cities.map(r=>{const thin=r.n<20;const nodata=layer==='nodata'&&!thin;const bg=layer==='nodata'?(thin?'#e5e7eb':'#f8f5ea'):heatColor(r.ppsqm,min,max);
   return `<button type="button" class="heat-cell ${thin?'thin':''}" style="background:${bg}" data-h="${esc(r.city)}"><b>${esc((DATA.city_ar&&DATA.city_ar[r.city])||r.city)}</b><br>${fmtB(r.ppsqm)} جنيه/م²<br>ن=${r.n}${thin?' — عينة رقيقة':''}</button>`}).join('')+`<div class="heat-cell nodata"><b>صعيد مصر ومناطق بلا إعلانات</b><br>لا بيانات كافية — لا لون سعر</div>`;
- grid.querySelectorAll('[data-h]').forEach(x=>x.onclick=()=>{const r=cities.find(c=>c.city===x.dataset.h);const ds=b.heatmap.filter(d=>d.level==='district'&&d.city===r.city).slice(0,6).map(d=>`${esc(d.district)}: ${fmtB(d.ppsqm)} جنيه/م² (ن=${d.n})`).join('؛ ');el('bundleHeatDetail').innerHTML=`${esc((DATA.city_ar&&DATA.city_ar[r.city])||r.city)}: وسيط ${fmtB(r.ppsqm)} جنيه/م² من ${r.n} إعلان طلب. ${ds?'أحياء: '+ds+'.':''} الأساس أسعار طلب من 906 إعلانات منقاة.`});}
+ grid.querySelectorAll('[data-h]').forEach(x=>x.onclick=()=>{const r=cities.find(c=>c.city===x.dataset.h);const ds=b.heatmap.filter(d=>d.level==='district'&&d.city===r.city&&heatDistrictAllowed(d)).slice(0,6).map(d=>`${esc(d.district)}: ${fmtB(d.ppsqm)} جنيه/م² (ن=${d.n})`).join('؛ ');el('bundleHeatDetail').innerHTML=`${esc((DATA.city_ar&&DATA.city_ar[r.city])||r.city)}: وسيط ${fmtB(r.ppsqm)} جنيه/م² من ${r.n} إعلان طلب. ${ds?'أحياء: '+ds+'.':''} الأساس أسعار طلب من 906 إعلانات منقاة.`});}
 function areaBand(a){return a<150?'under_150_m2':a<250?'150_249_m2':'250_m2_plus'}
 const LOC_AR={'Cairo':'القاهرة','Alexandria':'الإسكندرية','Giza':'الجيزة','New Cairo':'القاهرة الجديدة','Heliopolis':'مصر الجديدة','Zamalek':'الزمالك','Maadi':'المعادي','Manial':'المنيل','Marg':'المرج','Mansoura':'المنصورة','Tanta':'طنطا','Hurghada':'الغردقة','Sharm El Sheikh':'شرم الشيخ','Sheikh Zayed':'الشيخ زايد','6th of October':'6 أكتوبر','Fifth Settlement':'التجمع الخامس','Mohandessin':'المهندسين','Egypt':'مصر','city centre':'وسط المدينة','outside centre':'خارج المركز','not_stated':'غير مذكور'};function locAr(l){let x=String(l);for(const k of Object.keys(LOC_AR).sort((a,b)=>b.length-a.length))x=x.split(k).join(LOC_AR[k]);return x.replace('Cairo - ','القاهرة — ').replace('Alexandria - ','الإسكندرية — ')}
 function hasRentValue(r){return !!(r&&(r.per_m2||r.median||(r.low&&r.high)))}
@@ -138,10 +141,11 @@ function renderRent(){const out=el('rentResult');if(!out)return;const area=num(e
  const hasF=matched.some(x=>x.furnished==='furnished'),hasU=matched.some(x=>x.furnished==='unfurnished');
  const eff=(hasF&&hasU)?'أثر التأثيث قابل للمقارنة داخل هذه الشريحة من المصدر نفسه.':'أثر التأثيث لا يُحسب هنا لغياب طرفي المقارنة في الشريحة نفسها.';
  out.innerHTML=`${main}. الموقع: ${esc(locAr(r.location))}؛ الغرف: ${esc(r.rooms==='not_stated'?'غير مذكور في المصدر':r.rooms)}؛ فئة المساحة: ${esc(r.area_band==='not_stated'?'غير مذكورة في المصدر':r.area_band)}؛ التأثيث: ${esc(r.furnished==='furnished'?'مفروش':r.furnished==='unfurnished'?'غير مفروش':'غير مذكور في المصدر')}. ${eff} <span class="muted">المصدر: ${esc(r.source)}؛ الفترة: ${esc(r.period)}؛ العينة: ${esc(r.n)}؛ الثقة: ${esc(r.confidence)}؛ أسعار طلب استرشادية لا إحصاء رسمي ولا نموذج إيجار مدرب.</span>`;}
-function printReport(){const v=(typeof state!=='undefined')?state.valuation:null;const pr=el('printReport');if(!pr)return;
- if(!v){pr.innerHTML='<h1>بوصلة القرار</h1><p>لا توجد نتيجة تقييم بعد — احسب تقييمًا أولًا ثم اطبع التقرير.</p>';pr.classList.add('show');pr.scrollIntoView();return}
+function renderPrintReport(shouldPrint){const v=(typeof state!=='undefined')?state.valuation:null;const pr=el('printReport');if(!pr)return;
+ if(!v){pr.innerHTML='<h1>بوصلة القرار</h1><p>لا توجد نتيجة تقييم بعد — احسب تقييمًا أولًا ثم اطبع التقرير.</p>';pr.classList.add('show');if(shouldPrint){pr.scrollIntoView();setTimeout(()=>window.print(),60)}return}
  const p=pinInfo();pr.innerHTML=`<h1>بوصلة القرار — تقرير تقييم</h1><p>من البيانات إلى الرؤية .. ومن الرؤية إلى القرار</p><table><tr><th>البند</th><th>القيمة</th></tr><tr><td>المدينة</td><td>${esc(v.cityAr)}</td></tr><tr><td>المساحة</td><td>${v.area} م²</td></tr><tr><td>التقدير</td><td>${fmtB(v.estimate)} جنيه</td></tr><tr><td>النطاق</td><td>${fmtB(v.low)} إلى ${fmtB(v.high)} جنيه</td></tr><tr><td>سعر المتر التقديري</td><td>${fmtB(v.ppsqm)} جنيه</td></tr><tr><td>ضريبة التصرفات التقديرية</td><td>${fmtB(v.estimate*0.025)} جنيه خلال 60 يومًا عند الانطباق</td></tr>${p?`<tr><td>النقل والنيل</td><td>مونوريل ${p.mono.km.toFixed(1)} كم؛ قطار خفيف ${p.lrt.km.toFixed(1)} كم؛ نيل ${p.nile.toFixed(1)} كم</td></tr>`:''}</table><p>${esc(el('bundleConfidence')?.textContent||'')}</p><p>الأساس أسعار طلب لا صفقات منفذة؛ النتيجة استرشادية ولا تغني عن فحص العقار والمستندات. © OpenStreetMap contributors (ODbL) لطبقات النقل والنيل والخدمات.</p>`;
- pr.classList.add('show');pr.scrollIntoView();setTimeout(()=>window.print(),60);}
+ pr.classList.add('show');if(shouldPrint){pr.scrollIntoView();setTimeout(()=>window.print(),60)}}
+function printReport(){renderPrintReport(true)}
 let wizStep=-1;
 function wizardBox(){let box=el('bundleWizardStep');if(!box){box=document.createElement('div');box.id='bundleWizardStep';box.className='result';box.setAttribute('aria-live','polite');el('valuationForm')?.appendChild(box)}return box}
 function speakVisible(t){const box=wizardBox();box.textContent=t;
@@ -169,7 +173,7 @@ function init(){
  document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(['rentLoc','rentRooms','rentFurnished','rentArea'].includes(id))renderRent();if(id==='bundleHeatLayer')renderHeat();if(id==='bundleDocCase')renderDocs();if(id==='gov'||id==='govCity')setTimeout(()=>renderSilence('coverage'),0);if(id==='city'||id==='valGov')setTimeout(()=>renderSilence('valuation'),0)});
  document.addEventListener('click',e=>{const id=e.target&&e.target.id;if(id==='bundleSaveA'){savedA=snapshot();renderCompare()}if(id==='bundleSaveB'){savedB=snapshot();renderCompare()}if(id==='bundlePrintBtn')printReport();if(id==='bundleWizardBtn')wizard();if(e.target&&e.target.closest&&e.target.closest('[data-heatmap-link]'))setTimeout(()=>{renderHeat();(el('bundleHeatmap')||el('heatmapPanel'))?.scrollIntoView({behavior:'instant',block:'start'})},80)});
  window.addEventListener('hashchange',()=>{renderHeat();renderAlerts();renderDocs()});
- document.addEventListener('dc:lang',()=>{renderPin();renderConfidence();flagComparables();renderCompare();renderCost();renderDocs();renderAlerts();renderSilence(silenceSource);renderHeat();renderRent()});
+ document.addEventListener('dc:lang',()=>{renderPin();renderConfidence();flagComparables();renderCompare();renderCost();renderDocs();renderAlerts();renderSilence(silenceSource);renderHeat();renderRent();if(el('printReport')?.classList.contains('show'))renderPrintReport(false)});
  setInterval(watchState,500);
  loadBundle();
 }
