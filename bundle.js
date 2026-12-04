@@ -13,7 +13,8 @@ function loadBundle(){if(B()){onBundleReady();return}
  fetch('data.json',{cache:'reload'}).then(r=>r.json()).then(d=>{FULL=d;if(d&&d.bundle){BD=d.bundle;onBundleReady()}else if(loadTries<8)setTimeout(loadBundle,600);else renderRent()}).catch(()=>{if(loadTries<8)setTimeout(loadBundle,600);else renderRent()});}
 const el=id=>document.getElementById(id);
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:null};
-const fmtB=n=>Math.round(Number(n||0)).toLocaleString('ar-EG');
+const fmtB=n=>Math.round(Number(n||0)).toLocaleString((typeof LOCALES!=='undefined'&&LOCALES[document.documentElement.lang])||'ar-EG');
+const stName=s=>document.documentElement.lang==='ar'?s.name_ar:(s.name_en||s.name_ar);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hav(a,b,c,d){const R=6371,r=x=>x*Math.PI/180;const h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function nearest(lat,lon,arr){let best=null;for(const s of arr){const km=hav(lat,lon,s.lat,s.lon);if(!best||km<best.km)best={s,km}}return best}
@@ -28,7 +29,7 @@ function pinInfo(){const lat=num(el('pinLat')?.value),lon=num(el('pinLon')?.valu
  return {lat,lon,mono,lrt,nile:nk,pois};}
 function renderPin(){const out=el('bundlePinResult');if(!out)return;const p=pinInfo();if(!p){out.textContent='المونوريل والقطار الخفيف والنيل والخدمات: أدخل إحداثيات موقع العقار.';return}
  const poiTxt=Object.entries(p.pois).map(([c,n])=>n?`${CAT_AR[c]}: ${esc(n.s.name)} على بعد ${(n.km).toFixed(1)} كم`:`${CAT_AR[c]}: لا بيانات OSM ضمن 3 كم`).join('؛ ');
- out.innerHTML=`أقرب مونوريل شرق النيل: <b>${esc(p.mono.s.name_ar)}</b> على بعد ${p.mono.km.toFixed(1)} كم. أقرب قطار كهربائي خفيف: <b>${esc(p.lrt.s.name_ar)}</b> على بعد ${p.lrt.km.toFixed(1)} كم. مسافة النيل: ${p.nile.toFixed(1)} كم. الخدمات من OSM: ${poiTxt}. <span class="muted">غياب OSM لا يعني غياب الخدمة فعليًا. © OpenStreetMap contributors (ODbL).</span>`;}
+ out.innerHTML=`أقرب مونوريل شرق النيل: <b>${esc(stName(p.mono.s))}</b> على بعد ${p.mono.km.toFixed(1)} كم. أقرب قطار كهربائي خفيف: <b>${esc(stName(p.lrt.s))}</b> على بعد ${p.lrt.km.toFixed(1)} كم. مسافة النيل: ${p.nile.toFixed(1)} كم. الخدمات من OSM: ${poiTxt}. <span class="muted">غياب OSM لا يعني غياب الخدمة فعليًا. © OpenStreetMap contributors (ODbL).</span>`;}
 function bandOf(est){return est<3000000?'low':est<8000000?'mid':'high'}
 const BAND_AR={low:'الشريحة المنخفضة',mid:'الشريحة المتوسطة',high:'الشريحة العالية'};
 function segErr(type,est){const b=B();if(!b)return null;const t=b.segment_errors.find(x=>x.split==='random'&&x.kind==='type'&&x.segment===type);const h=b.segment_errors.find(x=>x.split==='holdout'&&x.kind==='type'&&x.segment===type);const band=bandOf(est);const bb=b.segment_errors.find(x=>x.split==='random'&&x.kind==='band'&&x.segment===band);return {t,h,bb,band}}
@@ -71,7 +72,7 @@ function renderSilence(source){const out=el('silenceResult');if(!out)return;if(s
  out.innerHTML=`<b>مؤشر الصمت:</b> ${esc(context)}؛ إعلانات التقييم الحالية: <b>${fmtB(n)}</b>؛ الحالة: <b>${status}</b>. ${note}`;}
 function heatColor(v,min,max){const t=max>min?(v-min)/(max-min):0.5;const hue=45-t*35;const li=88-t*38;return `hsl(${hue} 70% ${li}%)`}
 function renderHeat(){const grid=el('bundleHeatmap');if(!grid)return;const b=B();if(!b){grid.innerHTML='<div class="heat-cell nodata">جارٍ تحميل بيانات الخريطة الحرارية…</div>';return}const layer=el('bundleHeatLayer')?.value||'price';
- if(layer==='transport'){grid.innerHTML=b.transport34.map(s=>`<button type="button" class="heat-cell" data-t="${esc(s.name_ar)}|${esc(s.system)}"><b>${esc(s.name_ar)}</b><br>${s.system==='LRT'?'قطار كهربائي خفيف':'مونوريل شرق النيل'} — عامل ومؤكد OSM</button>`).join('');grid.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{el('bundleHeatDetail').textContent=x.dataset.t+' — إحداثي مؤكد من OSM (ODbL مع إسناد). مونوريل غرب النيل غير مؤكد التشغيل ولا يُرسمل.'});return}
+ if(layer==='transport'){grid.innerHTML=b.transport34.map(s=>`<button type="button" class="heat-cell" data-t="${esc(stName(s))}|${esc(s.system)}"><b>${esc(stName(s))}</b><br>${s.system==='LRT'?'قطار كهربائي خفيف':'مونوريل شرق النيل'} — عامل ومؤكد OSM</button>`).join('');grid.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{el('bundleHeatDetail').textContent=x.dataset.t+' — إحداثي مؤكد من OSM (ODbL مع إسناد). مونوريل غرب النيل غير مؤكد التشغيل ولا يُرسمل.'});return}
  const cities=b.heatmap.filter(r=>r.level==='city');const vals=cities.map(r=>r.ppsqm);const min=Math.min(...vals),max=Math.max(...vals);
  grid.innerHTML=cities.map(r=>{const thin=r.n<20;const nodata=layer==='nodata'&&!thin;const bg=layer==='nodata'?(thin?'#e5e7eb':'#f8f5ea'):heatColor(r.ppsqm,min,max);
   return `<button type="button" class="heat-cell ${thin?'thin':''}" style="background:${bg}" data-h="${esc(r.city)}"><b>${esc((DATA.city_ar&&DATA.city_ar[r.city])||r.city)}</b><br>${fmtB(r.ppsqm)} جنيه/م²<br>ن=${r.n}${thin?' — عينة رقيقة':''}</button>`}).join('')+`<div class="heat-cell nodata"><b>صعيد مصر ومناطق بلا إعلانات</b><br>لا بيانات كافية — لا لون سعر</div>`;
@@ -125,7 +126,7 @@ let wizStep=-1;
 function wizardBox(){let box=el('bundleWizardStep');if(!box){box=document.createElement('div');box.id='bundleWizardStep';box.className='result';box.setAttribute('aria-live','polite');el('valuationForm')?.appendChild(box)}return box}
 function speakVisible(t){const box=wizardBox();box.textContent=t;
  if(!('speechSynthesis' in window)){box.textContent=t+' (النطق الصوتي غير متاح في هذا المتصفح؛ تابع نصيًا من الخانة المحددة.)';return}
- try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-EG';speechSynthesis.speak(u)}catch(e){box.textContent=t+' (تعذر تشغيل النطق الصوتي؛ تابع نصيًا.)'}}
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance((typeof localizeText==='function')?localizeText(t):t);u.lang=(typeof LOCALES!=='undefined'&&LOCALES[document.documentElement.lang])||'ar-EG';speechSynthesis.speak(u)}catch(e){box.textContent=t+' (تعذر تشغيل النطق الصوتي؛ تابع نصيًا.)'}}
 function wizard(){const steps=[['city','الخطوة 1 من 4: اختر المدينة من قائمة المدينة، ثم اضغط «التالي» في المعالج.'],['area','الخطوة 2 من 4: أدخل المساحة بالمتر المربع، ثم اضغط «التالي».'],['beds','الخطوة 3 من 4: أدخل عدد الغرف، ثم اضغط «التالي».']];
  const box=wizardBox();wizStep=0;
  const show=()=>{if(wizStep>=steps.length){speakVisible('الخطوة 4 من 4: جارٍ حساب التقييم الآن.');el('valuationForm')?.requestSubmit();setTimeout(()=>{renderConfidence();renderCost();flagComparables();speakVisible('النتيجة: '+(el('valuationResult')?.textContent||''))},400);return}
@@ -148,6 +149,7 @@ function init(){
  document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(['rentLoc','rentRooms','rentFurnished','rentArea'].includes(id))renderRent();if(id==='bundleHeatLayer')renderHeat();if(id==='bundleDocCase')renderDocs();if(id==='gov'||id==='govCity')setTimeout(()=>renderSilence('coverage'),0);if(id==='city'||id==='valGov')setTimeout(()=>renderSilence('valuation'),0)});
  document.addEventListener('click',e=>{const id=e.target&&e.target.id;if(id==='bundleSaveA'){savedA=snapshot();renderCompare()}if(id==='bundleSaveB'){savedB=snapshot();renderCompare()}if(id==='bundlePrintBtn')printReport();if(id==='bundleWizardBtn')wizard();if(e.target&&e.target.closest&&e.target.closest('[data-heatmap-link]'))setTimeout(()=>{renderHeat();(el('bundleHeatmap')||el('heatmapPanel'))?.scrollIntoView({behavior:'instant',block:'start'})},80)});
  window.addEventListener('hashchange',()=>{renderHeat();renderAlerts();renderDocs()});
+ document.addEventListener('dc:lang',()=>{renderPin();renderConfidence();flagComparables();renderCompare();renderCost();renderDocs();renderAlerts();renderSilence(silenceSource);renderHeat();renderRent()});
  setInterval(watchState,500);
  loadBundle();
 }
