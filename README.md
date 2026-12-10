@@ -16,7 +16,7 @@
 
 ## المعمارية
 
-هذا المستودع هو **نسخة العرض العامة الثابتة** (Public Demo): HTML/CSS/JavaScript مع `data.json` و`model.json`، ويعمل نموذج HistGradientBoosting مدمج داخل متصفح المستخدم مباشرة. لا توجد حسابات ولا بصمة ولا حفظ خادمي في نسخة العرض، وذلك بتصميم مقصود؛ لا تغادر مدخلاتك متصفحك.
+هذا المستودع هو **نسخة العرض العامة الثابتة** (Public Demo): HTML/CSS/JavaScript مع `data.json` و`model.json` و`kb.js`، ويعمل نموذج HistGradientBoosting مدمج داخل متصفح المستخدم مباشرة. لا توجد حسابات ولا بصمة ولا حفظ خادمي في نسخة العرض، وذلك بتصميم مقصود؛ لا تغادر مدخلاتك متصفحك.
 
 توجد حزم خلفية منفصلة بلغة Python (FastAPI + SQLite) خارج هذا المستودع — تشمل الحسابات وتسجيل الدخول والبصمة وسوق البيع وطلبات الشراء والتنبيهات — وهي غير منشورة ولا منشّرة بعد، ولا تُدّعى هنا كوظائف عاملة.
 
@@ -36,7 +36,7 @@
 | النموذج | MAPE تقسيم عشوائي | MAPE حجب كمبوندات كاملة | MdAPE عشوائي | MdAPE حجب كمبوندات |
 |---|---|---|---|---|
 | المدمج في المتصفح (HistGradientBoosting) | 30.39% | 36.75% | 21.2% | 26.7% |
-| مجموعة بايثون الكاملة | 28.80% | 37.16% | — | — |
+| مجموعة بايثون الكاملة | 28.80% | 37.16% | 21.29% | 23.87% |
 
 يعرض التقييم نطاقًا سعريًا ومماثلات ومؤشر ثقة، ولوحة «لماذا هذا الرقم؟» بمساهمات تقريبية محسوبة بتغيير عامل واحد في كل مرة داخل النموذج نفسه (ليست قيم SHAP؛ تفسير SHAP الدقيق يخص نموذج بايثون الكامل).
 
@@ -47,6 +47,10 @@
 - الإيجار لا يُشتق أبدًا من سعر البيع بعائد مفترض؛ نطاقات الإيجار الاسترشادية موسومة بالمصدر والفترة.
 - إحداثيات موقع العقار تُستخدم فقط لحساب القرب من المترو والمونوريل والقطار الخفيف والنيل والخدمات، ولا تدخل في رقم التقييم نفسه.
 - كل رقم بمصدر وأساس وعينة وتاريخ، أو لا يظهر.
+
+## المساعد الضريبي الموثق
+
+يعمل المساعد الضريبي داخل المتصفح على قاعدة معرفة موثقة (`kb.js`، 20 مدخلًا منسوخة من قاعدة المعرفة الخلفية) مع حاسبات المنصة المنظمة، دون أي اتصال شبكي ودون إرسال السؤال لأي جهة. الأرقام تأتي فقط من مداخل قاعدة المعرفة أو الحاسبات، وكل إجابة تعرض مرجعها القانوني ومصدرها. إذا لم توجد إجابة موثقة كافية في قاعدة المعرفة، أو كان السؤال خارج النطاق، يمتنع المساعد صراحة ويحيل إلى الحاسبات المنظمة أو بوابة مصلحة الضرائب للممولين بدل اختلاق إجابة؛ وقانون 5 لسنة 2025 مغلق ولا يُقدَّم كفرصة مفتوحة. حد الزوار 5 أسئلة في اليوم (يُحسب محليًا في المتصفح في نسخة العرض)، والإرشاد عام لا يغني عن مراجعة متخصص أو مصلحة الضرائب.
 
 ## البحث الآلي
 
@@ -68,8 +72,9 @@ python3 -m http.server 8000
 |---|---|
 | `index.html` | هيكل المنصة وأقسامها الاثنا عشر |
 | `app.js` | منطق التقييم والضرائب والمؤشرات والترجمة لثماني لغات ولوحة تفسير التقييم |
-| `bundle.js` | طبقة الحزمة المميزة: مؤشر الثقة، الخريطة الحرارية، التقرير القابل للطباعة، التنبيهات، الإيجار المقسم |
-| `data.json` | تجميعات الإعلانات والمؤشرات والتغطية الجغرافية وبيانات النقل والإيجار |
+| `bundle.js` | منطق الطبقة المميزة: مؤشر الثقة، الخريطة الحرارية، التقرير القابل للطباعة، عرض التنبيهات، الإيجار المقسم، والمساعد الضريبي الموثق |
+| `data.json` | تجميعات الإعلانات والمؤشرات والتغطية الجغرافية وبيانات النقل والإيجار، ويضم كائن `bundle` الذي تعرضه `bundle.js` (التنبيهات، نقاط ومراكز الخدمات، الخريطة الحرارية، شرائح الإيجار، حالات الإجراءات) — بيانات التنبيهات نفسها في `data.json` لا في `bundle.js` |
+| `kb.js` | قاعدة المعرفة الضريبية الموثقة (20 مدخلًا) التي يعمل عليها المساعد الضريبي داخل المتصفح |
 | `model.json` | النموذج المدمج (أشجار HistGradientBoosting) وقياسات خطئه |
 | `logo.jpg` | الشعار الرسمي للمنصة |
 
@@ -116,7 +121,7 @@ Home, Smart Real-Estate Valuation, Smart Tax-Facilitation Assistant, Decision Co
 
 ## Architecture
 
-This repository is the **public static demo**: HTML/CSS/JavaScript with `data.json` and `model.json`, running a compact HistGradientBoosting model directly in the user's browser. There are no accounts, no fingerprint and no server storage in the demo, by design; your inputs never leave your browser.
+This repository is the **public static demo**: HTML/CSS/JavaScript with `data.json`, `model.json` and `kb.js`, running a compact HistGradientBoosting model directly in the user's browser. There are no accounts, no fingerprint and no server storage in the demo, by design; your inputs never leave your browser.
 
 Separate Python backend packages (FastAPI + SQLite) exist outside this repository — including accounts, login, fingerprint/passkey, the sale market, purchase requests and alerts — and are not published or deployed yet; they are not claimed here as working functions.
 
@@ -136,7 +141,7 @@ All errors are against asking prices, not executed sales:
 | Model | MAPE random split | MAPE compound holdout | MdAPE random | MdAPE compound holdout |
 |---|---|---|---|---|
 | Browser compact (HistGradientBoosting) | 30.39% | 36.75% | 21.2% | 26.7% |
-| Full Python ensemble | 28.80% | 37.16% | — | — |
+| Full Python ensemble | 28.80% | 37.16% | 21.29% | 23.87% |
 
 A valuation shows a price range, comparables, a confidence indicator, and a "Why this number?" panel with approximate contributions computed by changing one factor at a time in the same model (not SHAP values; exact SHAP explanation belongs to the full Python model).
 
@@ -147,6 +152,10 @@ A valuation shows a price range, comparables, a confidence indicator, and a "Why
 - Rent is never derived from the sale price by an assumed yield; indicative rent zones are labelled by source and period.
 - Property coordinates are used only to compute proximity to the metro, monorail, light rail, the Nile and services; they do not enter the valuation number itself.
 - Every number carries a source, basis, sample and date — or it does not appear.
+
+## Documented tax assistant
+
+The tax assistant runs in the browser over a documented knowledge base (`kb.js`, 20 entries copied from the backend knowledge base) plus the platform's structured calculators, with no network call and no question sent anywhere. Figures come only from knowledge-base entries or the calculators, and every answer shows its legal reference and source. If no sufficiently documented answer exists in the knowledge base, or the question is out of scope, the assistant abstains explicitly and refers to the structured calculators or the Tax Authority taxpayer portal instead of inventing an answer; Law 5 of 2025 is closed and is never presented as an open opportunity. Visitors are limited to 5 questions per day (counted locally in the browser in this demo), and the guidance is general and does not replace a specialist or the Tax Authority.
 
 ## Auto-collect
 
@@ -168,8 +177,9 @@ Then open `http://127.0.0.1:8000/index.html`.
 |---|---|
 | `index.html` | Platform structure and its twelve sections |
 | `app.js` | Valuation, tax and indicator logic, eight-language i18n, and the valuation explanation panel |
-| `bundle.js` | Distinctive bundle layer: confidence indicator, heatmap, printable report, alerts, segmented rent |
-| `data.json` | Listing aggregates, indicators, geographic coverage, transport and rent data |
+| `bundle.js` | Distinctive-layer logic: confidence indicator, heatmap, printable report, alerts rendering, segmented rent, and the documented tax assistant |
+| `data.json` | Listing aggregates, indicators, geographic coverage, transport and rent data, plus the `bundle` object that `bundle.js` renders (alerts, service points and centres, heatmap, rent segments, procedure cases) — the alerts data itself lives in `data.json`, not in `bundle.js` |
+| `kb.js` | Documented tax knowledge base (20 entries) behind the in-browser tax assistant |
 | `model.json` | The compact model (HistGradientBoosting trees) and its error measurements |
 | `logo.jpg` | The platform's official logo |
 

@@ -1,7 +1,14 @@
 /* Decision Compass documented tax knowledge base (20 entries).
    Source of truth: backend kb_tax.json, updated 10 Dec 2026.
    Embedded verbatim for the in-browser documented assistant:
-   retrieval + platform calculators only, no network call. */
+   retrieval + platform calculators only, no network call.
+   Note on "official": the flag describes the source itself, not a
+   verified link. Two entries have an empty "url" with official=true
+   because their source is the official instrument itself (Law 10 of
+   2018 art. 26 in "supported-housing-quota"; Decree 773 of 2025 in
+   "decree-773-construction-cost") but no official URL is documented
+   in platform records, as each entry's "source" text states; no URL
+   is invented for them and the renderer shows no link. */
 window.DC_TAX_KB = [
  {
   "id": "rate",
