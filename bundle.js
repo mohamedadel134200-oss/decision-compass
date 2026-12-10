@@ -41,34 +41,100 @@ function pinInfo(){const lat=num(el('pinLat')?.value),lon=num(el('pinLon')?.valu
  const pois={};const poiPts=Array.isArray(b.poi_points)?b.poi_points:[];for(const cat of Object.keys(CAT_AR)){const n=nearest(lat,lon,poiPts.filter(p=>p&&p.cat===cat));pois[cat]=(n&&n.km<=3)?n:null}
  return {lat,lon,mono,lrt,nile:nk,pois};}
 function renderPin(){const out=el('bundlePinResult');if(!out)return;const p=pinInfo();if(!p){out.textContent='المونوريل والقطار الخفيف والنيل والخدمات: أدخل إحداثيات موقع العقار.';return}if(p.invalid){out.textContent='الإحداثيات خارج نطاق مصر (خط العرض 22–32، خط الطول 25–37)؛ تحقق من القيم — لم تُحسب أي مسافات.';return}
- const poiTxt=Object.entries(p.pois).map(([c,n])=>n?`${CAT_AR[c]}: ${esc(n.s.name)} على بعد ${(n.km).toFixed(1)} كم`:`${CAT_AR[c]}: لا بيانات OSM ضمن 3 كم`).join('؛ ');
- const monoTxt=p.mono?`أقرب مونوريل شرق النيل: <b>${esc(stName(p.mono.s))}</b> على بعد ${p.mono.km.toFixed(1)} كم.`:'أقرب مونوريل شرق النيل: لا بيانات محطات متاحة.';
- const lrtTxt=p.lrt?`أقرب قطار كهربائي خفيف: <b>${esc(stName(p.lrt.s))}</b> على بعد ${p.lrt.km.toFixed(1)} كم.`:'أقرب قطار كهربائي خفيف: لا بيانات محطات متاحة.';
- const nileTxt=(p.nile!==null&&p.nile!==undefined&&isFinite(p.nile))?`مسافة النيل: ${p.nile.toFixed(1)} كم.`:'مسافة النيل: لا بيانات متاحة.';
+ const poiTxt=Object.entries(p.pois).map(([c,n])=>n?`${CAT_AR[c]}: ${esc(n.s.name)} على بعد ${(n.km).toFixed(1)} كم`:`${CAT_AR[c]}: لا بيانات OSM ضمن 3 كم`).join('؛ ');
+ const monoTxt=p.mono?`أقرب مونوريل شرق النيل: <b>${esc(stName(p.mono.s))}</b> على بعد ${p.mono.km.toFixed(1)} كم.`:'أقرب مونوريل شرق النيل: لا بيانات محطات متاحة.';
+ const lrtTxt=p.lrt?`أقرب قطار كهربائي خفيف: <b>${esc(stName(p.lrt.s))}</b> على بعد ${p.lrt.km.toFixed(1)} كم.`:'أقرب قطار كهربائي خفيف: لا بيانات محطات متاحة.';
+ const nileTxt=(p.nile!==null&&p.nile!==undefined&&isFinite(p.nile))?`مسافة النيل: ${p.nile.toFixed(1)} كم.`:'مسافة النيل: لا بيانات متاحة.';
  out.innerHTML=`${monoTxt} ${lrtTxt} ${nileTxt} الخدمات من OSM: ${poiTxt}. <span class="muted">غياب OSM لا يعني غياب الخدمة فعليًا. © OpenStreetMap contributors (ODbL).</span>`;}
 function bandOf(est){return est<3000000?'low':est<8000000?'mid':'high'}
 const BAND_AR={low:'الشريحة المنخفضة',mid:'الشريحة المتوسطة',high:'الشريحة العالية'};
 function segErr(type,est){const b=B();if(!b||!Array.isArray(b.segment_errors))return null;const t=b.segment_errors.find(x=>x.split==='random'&&x.kind==='type'&&x.segment===type);const h=b.segment_errors.find(x=>x.split==='holdout'&&x.kind==='type'&&x.segment===type);const band=bandOf(est);const bb=b.segment_errors.find(x=>x.split==='random'&&x.kind==='band'&&x.segment===band);return {t,h,bb,band}}
-function renderConfidence(){const out=el('bundleConfidence');if(!out)return;const st=safeState();const v=st?st.valuation:null;if(!v){out.textContent='مؤشر الثقة سيظهر بعد حساب التقييم.';return}
+
+/* ---- Saved A/B comparison: language-independent snapshots ----
+   Snapshots store raw numbers + Arabic/English city names only; every
+   label is rendered from CMP_I18N in the CURRENT language on each render
+   (dc:lang re-renders), so AR->EN->FR->AR never loses or alters values.
+   Snapshots also persist in sessionStorage for the session. */
+const CMP_LANGS=['ar','en','fr','ru','zh','ja','ko','de'];
+const CMP_I18N={
+saveTwo:['احفظ نتيجتين لمقارنة عقارين.','Save two results to compare two properties.','Enregistrez deux résultats pour comparer deux biens.','Сохраните два результата для сравнения двух объектов.','保存两个结果以比较两处房产。','2件の結果を保存して2物件を比較してください。','두 결과를 저장해 두 부동산을 비교하세요.','Speichern Sie zwei Ergebnisse, um zwei Immobilien zu vergleichen.'],
+oneSaved:['حُفظت نتيجة واحدة؛ احفظ الثانية للمقارنة.','One result saved; save the second to compare.','Un résultat enregistré ; enregistrez le second pour comparer.','Один результат сохранён; сохраните второй для сравнения.','已保存一个结果；再保存第二个以比较。','1件保存しました。比較のため2件目を保存してください。','하나 저장했습니다. 비교하려면 두 번째를 저장하세요.','Ein Ergebnis gespeichert; speichern Sie das zweite zum Vergleich.'],
+item:['البند','Item','Élément','Пункт','项目','項目','항목','Punkt'],
+propA:['العقار أ','Property A','Bien A','Объект A','房产 A','物件A','부동산 A','Immobilie A'],
+propB:['العقار ب','Property B','Bien B','Объект B','房产 B','物件B','부동산 B','Immobilie B'],
+cityArea:['المدينة والمساحة','City and area','Ville et surface','Город и площадь','城市与面积','都市と面積','도시와 면적','Stadt und Fläche'],
+estimate:['التقدير','Estimate','Estimation','Оценка','估值','推定','추정','Schätzung'],
+range:['النطاق','Range','Fourchette','Диапазон','范围','範囲','범위','Spanne'],
+to:['إلى','to','à','до','至','～','~','bis'],
+ppsqm:['سعر المتر','Price per m²','Prix au m²','Цена за м²','每平方米价格','m²単価','m²당 가격','Preis pro m²'],
+egp:['جنيه','EGP','EGP','EGP','埃镑','EGP','EGP','EGP'],
+taxLabel:['ضريبة التصرفات التقديرية 2.5% (أساسها موضح بجانب الرقم)','Estimated disposal tax 2.5% (basis shown beside the figure)','Taxe de cession estimée 2,5 % (base indiquée à côté du montant)','Оценочный налог на отчуждение 2,5% (основа указана рядом с цифрой)','预估处置税 2.5%（基础见数字旁）','処分税の推定2.5%（基礎は数値の横に表示）','추정 처분세 2.5%(기준은 숫자 옆 표시)','Geschätzte Veräußerungssteuer 2,5 % (Basis neben der Zahl)'],
+taxAsking:['2.5% من السعر المطلوب','2.5% of the asking price','2,5 % du prix demandé','2,5% от запрашиваемой цены','要价的 2.5%','希望価格の2.5%','희망 가격의 2.5%','2,5 % des Angebotspreises'],
+taxEst:['2.5% من التقدير','2.5% of the estimate','2,5 % de l’estimation','2,5% от оценки','估值的 2.5%','推定の2.5%','추정의 2.5%','2,5 % der Schätzung'],
+transport:['مونوريل/قطار خفيف/نيل (كم)','Monorail/light rail/Nile (km)','Monorail/train léger/Nil (km)','Монорельс/лёгкое метро/Нил (км)','单轨/轻轨/尼罗河（公里）','モノレール/ライトレール/ナイル（km）','모노레일/경전철/나일강(km)','Monorail/Stadtbahn/Nil (km)'],
+pinInvalid:['إحداثيات خارج مصر — غير صالحة، لم تُحسب مسافات','Coordinates outside Egypt — invalid, no distances computed','Coordonnées hors d’Égypte — invalides, aucune distance calculée','Координаты вне Египта — недействительны, расстояния не рассчитаны','坐标在埃及之外——无效，未计算距离','エジプト外の座標——無効、距離は未計算','이집트 밖 좌표 — 유효하지 않아 거리 미계산','Koordinaten außerhalb Ägyptens — ungültig, keine Entfernungen berechnet'],
+notEntered:['غير مدخل','not entered','non saisi','не введено','未输入','未入力','미입력','nicht eingegeben'],
+confLabel:['الثقة — خطأ النموذج مقابل أسعار طلب','Confidence — model error against asking prices','Confiance — erreur du modèle face aux prix demandés','Уверенность — ошибка модели против запрашиваемых цен','置信度——模型相对要价的误差','信頼度——希望価格に対するモデル誤差','신뢰도 — 희망 가격 대비 모델 오차','Vertrauen — Modellfehler gegenüber Angebotspreisen'],
+note:['المقارنة تعرض أرقام النتيجتين كما حُسبتا دون تغيير؛ الأساس أسعار طلب.','The comparison shows both results exactly as computed, unchanged; basis is asking prices.','La comparaison affiche les deux résultats tels que calculés, sans changement ; base : prix demandés.','Сравнение показывает оба результата как рассчитано, без изменений; основа — запрашиваемые цены.','比较按原计算显示两个结果，不作更改；基础为要价。','比較は2件の結果を計算どおり変更なく表示します。基礎は希望価格です。','비교는 두 결과를 계산된 그대로 표시합니다. 기준은 희망 가격입니다.','Der Vergleich zeigt beide Ergebnisse unverändert wie berechnet; Basis sind Angebotspreise.'],
+unavailable:['غير متاح','unavailable','indisponible','недоступно','不可用','利用不可','사용 불가','nicht verfügbar'],
+medianErr:['وسيط خطأ','median error','erreur médiane','медианная ошибка','中位误差','中央値誤差','중앙값 오차','Medianfehler'],
+random:['عشوائيًا','random split','division aléatoire','случайное разделение','随机划分','ランダム分割','무작위 분할','Zufallsteilung'],
+holdout:['بحجب الكمبوندات','compound holdout','exclusion des compounds','удержание комплексов','小区留出','コンパウンド保留','컴파운드 홀드아웃','Compound-Holdout'],
+comparables:['مماثلات','comparables','comparables','аналоги','可比','比較事例','비교 사례','Vergleichsobjekte'],
+basis:['الأساس أسعار طلب لا صفقات منفذة','Basis: asking prices, not executed sales','Base : prix demandés, pas ventes réalisées','Основа: запрашиваемые цены, не исполненные продажи','基础：要价，非成交价','基礎：希望価格で成立価格ではありません','기준: 희망 가격이며 체결 가격이 아닙니다','Grundlage: Angebotspreise, keine ausgeführten Verkäufe'],
+bandLow:['الشريحة المنخفضة','Low band','Tranche basse','Низкий диапазон','低价段','低価格帯','저가 구간','Unteres Segment'],
+bandMid:['الشريحة المتوسطة','Mid band','Tranche moyenne','Средний диапазон','中价段','中価格帯','중가 구간','Mittleres Segment'],
+bandHigh:['الشريحة العالية','High band','Tranche haute','Высокий диапазон','高价段','高価格帯','고가 구간','Oberes Segment'],
+confTitle:['مؤشر الثقة','Confidence indicator','Indicateur de confiance','Индикатор уверенности','置信指标','信頼度指標','신뢰도 지표','Vertrauensindikator'],
+shown:['مماثلات معروضة','Displayed comparables','Comparables affichés','Показанные аналоги','显示的可比','表示中の比較事例','표시된 비교 사례','Angezeigte Vergleichsobjekte'],
+dateUnavail:['تاريخ كل إعلان غير متاح في التجميعات العامة','Each listing date is unavailable in the public aggregates','La date de chaque annonce est indisponible dans les agrégats publics','Дата каждого объявления недоступна в публичных агрегатах','公共汇总中没有每条房源的日期','各掲載の日付は公開集計にありません','각 매물 날짜는 공개 집계에 없습니다','Das Datum jedes Inserats ist in den öffentlichen Aggregaten nicht verfügbar'],
+fullErr:['خطأ النموذج الكامل لهذا النوع مقابل أسعار طلب','Full model error for this type against asking prices','Erreur complète du modèle pour ce type face aux prix demandés','Полная ошибка модели для этого типа против запрашиваемых цен','该类型完整模型相对要价的误差','このタイプの完全モデルの希望価格に対する誤差','이 유형의 전체 모델 희망 가격 대비 오차','Vollständiger Modellfehler für diesen Typ gegenüber Angebotspreisen'],
+rangeReason:['سبب اتساع النطاق','Reason for range width','Raison de la largeur de la fourchette','Причина ширины диапазона','范围宽的原因','範囲の広さの理由','범위 폭의 이유','Grund für die Spannenbreite'],
+thin:['عينة المماثلات رقيقة والأساس أسعار طلب لا صفقات منفذة','thin comparables sample and the basis is asking prices, not executed sales','échantillon de comparables faible et base prix demandés, pas ventes réalisées','тонкая выборка аналогов, основа — запрашиваемые цены, не исполненные продажи','可比样本薄弱，基础为要价而非成交价','比較事例サンプルが薄く、基礎は希望価格で成立価格ではありません','비교 사례 표본이 얇고 기준은 희망 가격이며 체결 가격이 아닙니다','dünne Vergleichsprobe und Basis sind Angebotspreise, keine ausgeführten Verkäufe'],
+diff:['اختلاف أسعار الطلب بين المماثلات والأساس أسعار طلب لا صفقات منفذة','asking prices differ among comparables and the basis is asking prices, not executed sales','les prix demandés diffèrent entre comparables et la base est prix demandés, pas ventes réalisées','запрашиваемые цены различаются между аналогами, основа — запрашиваемые цены, не исполненные продажи','可比要价不同，基础为要价而非成交价','比較事例間で希望価格が異なり、基礎は希望価格で成立価格ではありません','비교 사례 간 희망 가격이 다르고 기준은 희망 가격이며 체결 가격이 아닙니다','Angebotspreise unterscheiden sich zwischen Vergleichsobjekten und Basis sind Angebotspreise, keine ausgeführten Verkäufe'],
+confWait:['مؤشر الثقة سيظهر بعد حساب التقييم.','The confidence indicator appears after running a valuation.','L’indicateur de confiance apparaît après une évaluation.','Индикатор уверенности появится после оценки.','运行估值后显示置信指标。','評価を実行すると信頼度指標が表示されます。','평가를 실행하면 신뢰도 지표가 표시됩니다.','Der Vertrauensindikator erscheint nach einer Bewertung.']};
+const cmpLang=()=>{const l=curLang();return CMP_LANGS.includes(l)?l:'ar'};
+const cmpT=()=>{const i=CMP_LANGS.indexOf(cmpLang());const o={};for(const k in CMP_I18N)o[k]=CMP_I18N[k][i];return o};
+
+const CITY_I18N_B={'Alexandria':['الإسكندرية','Alexandria','Alexandrie','Александрия','亚历山大','アレクサンドリア','알렉산드리아','Alexandria'],'New Cairo':['القاهرة الجديدة','New Cairo','Nouveau Caire','Новый Каир','新开罗','ニューカイロ','뉴카이로','Neu-Kairo'],'North Coast':['الساحل الشمالي','North Coast','Côte Nord','Северное побережье','北海岸','北海岸','북부 해안','Nordküste'],'Sheikh Zayed':['الشيخ زايد','Sheikh Zayed','Cheikh Zayed','Шейх-Зайед','谢赫扎耶德','シェイク・ザーイド','셰이크 자이드','Scheich Zayed'],'6th of October':['٦ أكتوبر','6th of October','6 Octobre','6 Октября','十月六日城','10月6日市','10월 6일 시','6. Oktober'],'New Capital':['العاصمة الإدارية','New Administrative Capital','Nouvelle capitale administrative','Новая административная столица','新行政首都','新行政首都','신행정수도','Neue Verwaltungshauptstadt'],'Mostakbal City':['المستقبل','Mostakbal City','Mostakbal City','Мостакбал-Сити','穆斯塔克巴尔城','モスタクバル市','모스타크발 시티','Mostakbal City'],'Madinaty':['مدينتي','Madinaty','Madinaty','Мадинати','马迪纳蒂','マディナティ','마디나티','Madinaty'],'Ain Sokhna':['العين السخنة','Ain Sokhna','Aïn Sokhna','Айн-Сохна','艾因苏赫纳','アイン・ソフナ','아인 소크나','Ain Sokhna'],'Red Sea':['البحر الأحمر','Red Sea','Mer Rouge','Красное море','红海','紅海','홍해','Rotes Meer'],'Cairo':['القاهرة','Cairo','Le Caire','Каир','开罗','カイロ','카이로','Kairo'],'Giza':['الجيزة','Giza','Gizeh','Гиза','吉萨','ギーザ','기자','Gizeh']};
+const cityLabelB=x=>{const m=CITY_I18N_B[x.cityEn];if(m)return m[CMP_LANGS.indexOf(cmpLang())];return cmpLang()==='ar'?x.city:(x.cityEn||x.city)};
+function groupWord(n){const l=cmpLang();n=+n||0;
+ if(l==='ar')return n===1?'مجموعة واحدة':n===2?'مجموعتان':(n>=3&&n<=10)?n+' مجموعات':n+' مجموعة';
+ if(l==='en')return n+' '+(n===1?'group':'groups');
+ if(l==='fr')return n+' '+(n===1?'groupe':'groupes');
+ if(l==='ru')return n+' '+((n%10===1&&n%100!==11)?'группа':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?'группы':'групп');
+ if(l==='zh')return n+' 组';if(l==='ja')return n+'グループ';if(l==='ko')return n+'개 그룹';
+ return n+' '+(n===1?'Gruppe':'Gruppen');}
+function listingWord(n){const l=cmpLang();n=+n||0;
+ if(l==='ar')return n===1?'إعلان واحد':n===2?'إعلانان':(n>=3&&n<=10)?n+' إعلانات':n+' إعلانًا';
+ if(l==='en')return n+' '+(n===1?'listing':'listings');
+ if(l==='fr')return n+' '+(n===1?'annonce':'annonces');
+ if(l==='ru')return n+' '+((n%10===1&&n%100!==11)?'объявление':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?'объявления':'объявлений');
+ if(l==='zh')return n+' 条房源';if(l==='ja')return n+'件';if(l==='ko')return n+'개 매물';
+ return n+' '+(n===1?'Inserat':'Inserate');}
+function bandWord(band){const t=cmpT();return band==='low'?t.bandLow:band==='high'?t.bandHigh:t.bandMid}
+function renderConfidence(){const out=el('bundleConfidence');if(!out)return;const t=cmpT();const st=safeState();const v=st?st.valuation:null;if(!v){out.textContent=t.confWait;return}
  const rows=(st.comparablesRows||[]);const nComp=rows.reduce((a,r)=>a+(+r.n_listings||0),0);
  const type=el('ptype')?.value||'Apartment';const e=segErr(type,v.estimate);
  const width=((v.high-v.low)/v.estimate*100).toFixed(0);
- const thin=nComp<20;
- out.innerHTML=`<b>مؤشر الثقة:</b> <bdi>مماثلات معروضة ${rows.length} مجموعة (${nComp} إعلانًا)؛ تاريخ كل إعلان غير متاح في التجميعات العامة. خطأ النموذج الكامل لهذا النوع مقابل أسعار طلب: وسيط خطأ ${e&&e.t?e.t.mdape+'% (ن='+e.t.n+')':'غير متاح'} عشوائيًا، و${e&&e.h?e.h.mdape+'% (ن='+e.h.n+')':'غير متاح'} بحجب الكمبوندات. ${BAND_AR[e?e.band:'mid']}: وسيط خطأ ${e&&e.bb?e.bb.mdape+'% (ن='+e.bb.n+')':''}. سبب اتساع النطاق (${width}%): ${thin?'عينة المماثلات رقيقة والأساس أسعار طلب لا صفقات منفذة':'اختلاف أسعار الطلب بين المماثلات والأساس أسعار طلب لا صفقات منفذة'}</bdi>.`;}
+ const thin=nComp<20;const nEq=cmpLang()==='ar'?'ن=':'n=';
+ const part=o=>o?o.mdape+'% ('+nEq+o.n+')':t.unavailable;
+ out.innerHTML=`<b>${t.confTitle}:</b> <bdi>${t.shown} ${groupWord(rows.length)} (${listingWord(nComp)}); ${t.dateUnavail}. ${t.fullErr}: ${t.medianErr} ${part(e&&e.t)} ${t.random}, ${part(e&&e.h)} ${t.holdout}. ${bandWord(e?e.band:'mid')}: ${t.medianErr} ${e&&e.bb?part(e.bb):''}. ${t.rangeReason} (${width}%): ${thin?t.thin:t.diff}</bdi>.`;}
 function flagComparables(){const out=el('bundleFlags');if(!out)return;const st=safeState();const rows=((st&&st.comparablesRows)||[]);if(!rows.length){out.textContent='';return}
  const pps=rows.map(r=>+r.median_price_per_sqm_egp).filter(x=>x>0).sort((a,b)=>a-b);const med=pps[Math.floor(pps.length/2)]||0;
  const notes=[];rows.forEach(r=>{const p=+r.median_price_per_sqm_egp;if(med&&Math.abs(p-med)/med>0.6)notes.push(`${esc(r.compoundName?((document.documentElement.lang==='ar'&&DISTRICT_AR_B[r.compoundName])||r.compoundName):((document.documentElement.lang==='ar'&&DISTRICT_AR_B[r.district])||r.district||'مماثل'))}: سعر متر ${fmtB(p)} جنيه ينحرف ${Math.abs((p-med)/med*100).toFixed(0)}% عن وسيط المماثلات ${fmtB(med)} — تنبيه مراجعة لا حذف.`)});
  const q=B()?.listing_quality;out.innerHTML=(notes.length?notes.join('<br>'):'لا شذوذ ظاهر في سعر متر المماثلات المعروضة.')+(q?`<br><span class="muted">جودة البيانات الكلية: ${q.near_duplicate_groups} مجموعة شبه مكررة و${q.iqr_outlier_candidates} مرشح شاذ من ${q.raw_rows} صفًا خامًا؛ التنبيهات للمراجعة ولا تحذف أي مماثل.</span>`:'');}
 function confidenceOf(v){if(!v)return null;const st=safeState();const rows=((st&&st.comparablesRows)||[]);const nComp=rows.reduce((a,r)=>a+(+r.n_listings||0),0);const type=el('ptype')?.value||'Apartment';const e=segErr(type,v.estimate);
  return {type,rows:rows.length,nComp,width:((v.high-v.low)/v.estimate*100).toFixed(0),band:e?e.band:bandOf(v.estimate),t:e&&e.t?{mdape:e.t.mdape,n:e.t.n}:null,h:e&&e.h?{mdape:e.h.mdape,n:e.h.n}:null,bb:e&&e.bb?{mdape:e.bb.mdape,n:e.bb.n}:null};}
-function confText(x){const c=x&&x.conf;if(!c)return 'غير متاح';const part=o=>o?o.mdape+'% (ن='+o.n+')':'غير متاح';return `وسيط خطأ ${part(c.t)} عشوائيًا، و${part(c.h)} بحجب الكمبوندات؛ ${BAND_AR[c.band]||''}: ${part(c.bb)}؛ مماثلات ${c.rows} مجموعة (${c.nComp} إعلانًا)؛ الأساس أسعار طلب لا صفقات منفذة`;}
+function confText(x){const t=cmpT();const c=x&&x.conf;if(!c)return t.unavailable;const nEq=cmpLang()==='ar'?'ن=':'n=';const part=o=>o?o.mdape+'% ('+nEq+o.n+')':t.unavailable;return `${t.medianErr} ${part(c.t)} ${t.random}, ${part(c.h)} ${t.holdout}; ${bandWord(c.band)}: ${part(c.bb)}; ${t.comparables} ${groupWord(c.rows)} (${listingWord(c.nComp)}); ${t.basis}`;}
 function snapshot(){const st=safeState();const v=st?st.valuation:null;if(!v)return null;const asking=moneyNum(el('asking')?.value)||0;const price=asking>0?asking:v.estimate;const p=pinInfo();
- return {city:v.cityAr,district:v.district,area:v.area,estimate:v.estimate,low:v.low,high:v.high,ppsqm:v.ppsqm,tax:price*0.025,price,taxBasis:asking>0?'asking':'estimate',metro:p?null:null,pinInvalid:!!(p&&p.invalid),pinLat:p?p.lat:null,pinLon:p?p.lon:null,mono:(p&&!p.invalid&&p.mono)?p.mono.km:null,lrt:(p&&!p.invalid&&p.lrt)?p.lrt.km:null,nile:(p&&!p.invalid&&p.nile!==undefined)?p.nile:null,type:el('ptype')?.value||'',conf:confidenceOf(v)};}
-let savedA=null,savedB=null;
-function renderCompare(){const out=el('bundleCompare');if(!out)return;if(!savedA||!savedB){out.textContent=savedA||savedB?'حُفظت نتيجة واحدة؛ احفظ الثانية للمقارنة.':'احفظ نتيجتين لمقارنة عقارين.';return}
+ return {city:v.cityAr,cityEn:(st&&st.coveredCity)||v.cityAr,district:v.district,area:v.area,estimate:v.estimate,low:v.low,high:v.high,ppsqm:v.ppsqm,tax:price*0.025,price,taxBasis:asking>0?'asking':'estimate',metro:p?null:null,pinInvalid:!!(p&&p.invalid),pinLat:p?p.lat:null,pinLon:p?p.lon:null,mono:(p&&!p.invalid&&p.mono)?p.mono.km:null,lrt:(p&&!p.invalid&&p.lrt)?p.lrt.km:null,nile:(p&&!p.invalid&&p.nile!==undefined)?p.nile:null,type:el('ptype')?.value||'',conf:confidenceOf(v)};}
+let savedA=null,savedB=null;try{const _sv=JSON.parse(sessionStorage.getItem('dcSavedAB')||'null');if(_sv){savedA=_sv.a||null;savedB=_sv.b||null}}catch(e){}
+function persistSaved(){try{sessionStorage.setItem('dcSavedAB',JSON.stringify({a:savedA,b:savedB}))}catch(e){}}
+function renderCompare(){const out=el('bundleCompare');if(!out)return;persistSaved();const t=cmpT();if(!savedA||!savedB){out.textContent=savedA||savedB?t.oneSaved:t.saveTwo;return}
  const row=(k,f)=>`<tr><td>${k}</td><td>${f(savedA)}</td><td>${f(savedB)}</td></tr>`;
- out.innerHTML='<table><thead><tr><th>البند</th><th>العقار أ</th><th>العقار ب</th></tr></thead><tbody>'+
- row('المدينة والمساحة',x=>`${esc(x.city)} — ${x.area} م²`)+row('التقدير',x=>fmtB(x.estimate)+' جنيه')+row('النطاق',x=>fmtB(x.low)+' إلى '+fmtB(x.high))+row('سعر المتر',x=>fmtB(x.ppsqm)+' جنيه')+row('ضريبة التصرفات التقديرية 2.5% (أساسها موضح بجانب الرقم)',x=>fmtB(x.tax)+' جنيه ('+(x.taxBasis==='asking'?'2.5% من السعر المطلوب':'2.5% من التقدير')+')')+row('مونوريل/قطار خفيف/نيل (كم)',x=>x.pinInvalid?'إحداثيات خارج مصر — غير صالحة، لم تُحسب مسافات':[x.mono,x.lrt,x.nile].map(v=>(v===null||v===undefined||!isFinite(v))?'غير مدخل':v.toFixed(1)).join(' / '))+row('الثقة — خطأ النموذج مقابل أسعار طلب',x=>confText(x))+'</tbody></table><p class="muted">المقارنة تعرض أرقام النتيجتين كما حُسبتا دون تغيير؛ الأساس أسعار طلب.</p>';}
+ out.innerHTML='<table><thead><tr><th>'+t.item+'</th><th>'+t.propA+'</th><th>'+t.propB+'</th></tr></thead><tbody>'+
+ row(t.cityArea,x=>`${esc(cityLabelB(x))} — ${x.area} m²`)+row(t.estimate,x=>fmtB(x.estimate)+' '+t.egp)+row(t.range,x=>fmtB(x.low)+' '+t.to+' '+fmtB(x.high))+row(t.ppsqm,x=>fmtB(x.ppsqm)+' '+t.egp)+row(t.taxLabel,x=>fmtB(x.tax)+' '+t.egp+' ('+(x.taxBasis==='asking'?t.taxAsking:t.taxEst)+')')+row(t.transport,x=>x.pinInvalid?t.pinInvalid:[x.mono,x.lrt,x.nile].map(v=>(v===null||v===undefined||!isFinite(v))?t.notEntered:v.toFixed(1)).join(' / '))+row(t.confLabel,x=>confText(x))+'</tbody></table><p class="muted">'+t.note+'</p>';}
 function renderCost(){const out=el('bundleCost');if(!out)return;const st=safeState();const v=st?st.valuation:null;if(!v){out.textContent='احسب تقييمًا لعرض تكلفة القرار: السعر، ضريبة التصرفات التقديرية ومهلتها، والقيمة الحالية للتقسيط عند وجوده. بلا أي حكم قدرة شرائية.';return}
  const asking=moneyNum(el('asking')?.value)||0;const price=asking>0?asking:v.estimate;const tax=price*0.025;
  const yrs=num(el('years')?.value)||0,down=num(el('down')?.value)||0,disc=(num(el('discount')?.value)||0)/100;let pvTxt='لا تقسيط مدخل.';
