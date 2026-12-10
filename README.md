@@ -205,3 +205,15 @@ The project is prepared for the IMPACT Hackathon for AI in public finance, run b
 - Egyptian Tax Authority: https://www.eta.gov.eg
 - Ministry of Communications and Information Technology: https://mcit.gov.eg/
 - Tax Authority submission portal: https://ssp.eta.gov.eg/
+
+
+## Worked example and rent segments (verified)
+
+- Worked example: New Cairo apartment, 120 m², asking EGP 12,000,000 → estimate **EGP 5,686,502** (range 2,770,464–8,602,540; EGP 47,388/m²). Asking-price basis, not executed transactions.
+- Rent segments: only `indicative_unfurnished_benchmark` rows are shown as indicative rent. `citation_only_*` rows are citation-only and never enter the displayed rent figure; programme/context/do-not-use rows are excluded. Segment fields: location, rooms (`studio`, `1`, `2`, `3`, `4_plus`, `1-2`, `by_rooms`, `not_stated`), area band (`under_150_m2`, `150_249_m2`, `250_m2_plus`, `75_100_m2`, `by_area_band`, `not_stated`), furnished (`furnished`, `unfurnished`, `furnished_vs_unfurnished`, `not_stated`), with source/period/confidence labelled. Rent is never derived from sale price.
+- Basis note: aggregates cover 910 listing rows; the model was trained on 906 cleaned listings (4-row difference documented in `data.json` `basis_note`).
+
+## مثال محسوب وشرائح الإيجار (موثق)
+
+- مثال: شقة القاهرة الجديدة 120 م² بسعر مطلوب 12,000,000 جنيه ← التقدير **5,686,502 جنيه** (النطاق 2,770,464–8,602,540؛ 47,388 جنيه/م²). الأساس أسعار معروضة لا صفقات منفذة.
+- شرائح الإيجار: صفوف `indicative_unfurnished_benchmark` فقط تُعرض كإيجار استرشادي؛ صفوف الاستشهاد فقط لا تدخل الرقم. الإيجار لا يُشتق من سعر البيع.
