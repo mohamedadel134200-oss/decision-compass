@@ -150,19 +150,22 @@ function renderPrintReport(shouldPrint){const v=(typeof state!=='undefined')?sta
  pr.classList.add('show');document.body.classList.add('dc-report-ready')}
 const PRINT_HINT={ar:'التقرير ظاهر أسفل قسم التقييم؛ إن لم تفتح نافذة الطباعة، استخدم طباعة المتصفح (Ctrl+P) بعد تحديده.',en:'The report is shown below in the valuation section; if the print dialog did not open, select it and use browser print (Ctrl+P).',fr:'Le rapport est affiché ci-dessous dans la section évaluation ; si la fenêtre d’impression ne s’est pas ouverte, sélectionnez-le et utilisez l’impression du navigateur (Ctrl+P).',ru:'Отчёт показан ниже в разделе оценки; если окно печати не открылось, выделите его и используйте печать браузера (Ctrl+P).',zh:'报告显示在下方估值部分；如果打印对话框未打开，请选中它并使用浏览器打印（Ctrl+P）。',ja:'レポートは下の評価セクションに表示されています。印刷ダイアログが開かない場合は、選択してブラウザ印刷（Ctrl+P）を使ってください。',ko:'보고서는 아래 평가 섹션에 표시됩니다. 인쇄 대화상자가 열리지 않으면 선택한 뒤 브라우저 인쇄(Ctrl+P)를 사용하세요.',de:'Der Bericht steht unten im Bewertungsabschnitt; falls sich der Druckdialog nicht öffnete, markieren Sie ihn und nutzen Sie den Browserdruck (Strg+P).'};
 const PRINT_BTN={ar:'اطبع التقرير',en:'Print the report',fr:'Imprimer le rapport',ru:'Печать отчёта',zh:'打印报告',ja:'レポートを印刷',ko:'보고서 인쇄',de:'Bericht drucken'};
+const PRINT_LINE={ar:'اضغط الزر لطباعة التقرير أو حفظه PDF.',en:'Press the button to print the report or save it as PDF.',fr:'Appuyez sur le bouton pour imprimer le rapport ou l’enregistrer en PDF.',ru:'Нажмите кнопку, чтобы распечатать отчёт или сохранить его в PDF.',zh:'按下按钮打印报告或将其保存为 PDF。',ja:'ボタンを押すとレポートを印刷または PDF として保存できます。',ko:'버튼을 눌러 보고서를 인쇄하거나 PDF로 저장하세요.',de:'Drücken Sie die Schaltfläche, um den Bericht zu drucken oder als PDF zu speichern.'};
 function openReportTab(){const pr=el('printReport');if(!pr)return false;
  try{const dir=document.documentElement.dir||'rtl';const lang=document.documentElement.lang||'ar';
-  const btn=PRINT_BTN[lang]||PRINT_BTN.ar;
+  const btn=PRINT_BTN[lang]||PRINT_BTN.ar;const line=PRINT_LINE[lang]||PRINT_LINE.ar;
   const doc='<!DOCTYPE html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><title>بوصلة القرار — تقرير تقييم</title><style>'
    +'body{font-family:sans-serif;color:#0a1f44;margin:24px}'
    +'header{background:#0a1f44;color:#fff;border-bottom:4px solid #c9a227;padding:14px 18px;border-radius:10px;margin-bottom:18px}'
    +'header .brand{font-size:20px;font-weight:800}header .tag{color:#e8cf8a;margin-top:4px}'
    +'h1{color:#0a1f44;border-bottom:3px solid #c9a227;padding-bottom:8px}h2{color:#0a1f44}'
    +'table{width:100%;border-collapse:collapse}td,th{border:1px solid #d8d2c4;padding:6px;text-align:start}th{background:#f2f5fa}'
+   +'.dc-print-line{color:#0a1f44;margin:0 0 10px;font-size:15px}'
    +'.dc-print-btn{background:#c9a227;color:#0a1f44;border:0;border-radius:8px;padding:10px 22px;font-size:16px;font-weight:800;cursor:pointer;margin-bottom:16px}'
-   +'@media print{body{margin:0}.dc-print-btn{display:none}}</style></head>'
-   +'<body onload="setTimeout(function(){print()},300)">'
+   +'@media print{body{margin:0}.dc-print-btn,.dc-print-line{display:none}}</style></head>'
+   +'<body>'
    +'<header><div class="brand">بوصلة القرار — DECISION COMPASS</div><div class="tag">من البيانات إلى الرؤية .. ومن الرؤية إلى القرار</div></header>'
+   +'<p class="dc-print-line">'+line+'</p>'
    +'<button class="dc-print-btn" onclick="print()">'+btn+'</button>'
    +pr.innerHTML+'</body></html>';
   const w=window.open('','_blank');
@@ -171,7 +174,9 @@ function openReportTab(){const pr=el('printReport');if(!pr)return false;
   return true}catch(e){return false}}
 function showPrintHint(){let h=el('printHint');if(!h){h=document.createElement('p');h.id='printHint';h.className='small muted';const pr=el('printReport');if(pr&&pr.parentNode)pr.after(h)}h.textContent=PRINT_HINT[document.documentElement.lang]||PRINT_HINT.ar}
 function printReport(){renderPrintReport(false);const pr=el('printReport');if(pr)try{pr.scrollIntoView()}catch(e){}
- /* The report opens in a NEW TAB that prints itself. The main page never
+ /* The report opens in a NEW TAB; printing there is user-initiated via
+    its button only (auto-print on load opened a modal that blocked main
+    page input until that tab closed). The main page never
     enters any print state: a hidden-frame print trapped all page input in
     the live browser (nav/buttons/wheel dead, no dialog), so that path is
     removed entirely. Popup blocked -> localized Ctrl+P hint instead. */
