@@ -1,4 +1,4 @@
-/* Decision Compass documented tax knowledge base (20 entries).
+/* Real Estate Compass documented tax knowledge base (20 entries).
    Source of truth: backend kb_tax.json, updated 10 Dec 2026.
    Embedded verbatim for the in-browser documented assistant:
    retrieval + platform calculators only, no network call.

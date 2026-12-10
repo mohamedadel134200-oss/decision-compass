@@ -1,4 +1,4 @@
-# بوصلة القرار — DECISION COMPASS
+# بوصلة العقار — REAL ESTATE COMPASS
 
 من البيانات إلى الرؤية .. ومن الرؤية إلى القرار
 
@@ -80,7 +80,7 @@ python3 -m http.server 8000
 
 ## الفريق والسياق
 
-**فريق بوصلة العقار:**
+**فريق بوصلة القرار:**
 
 - أحمد حسام الدين حسين — قائد الفريق، مهندس بيانات
 - محمد عادل إسماعيل — محلل بيانات وذكاء اصطناعي
@@ -103,7 +103,7 @@ python3 -m http.server 8000
 
 ---
 
-# Decision Compass — بوصلة القرار
+# Real Estate Compass — بوصلة العقار
 
 From data to vision .. and from vision to decision
 
@@ -185,7 +185,7 @@ Then open `http://127.0.0.1:8000/index.html`.
 
 ## Team and context
 
-**Bouslat Al-Aqar team (فريق بوصلة العقار):**
+**Decision Compass team (فريق بوصلة القرار):**
 
 - Ahmed Hossam El Din Hussein — team leader, data engineer
 - Mohamed Adel Ismail — data analyst and AI
