@@ -145,10 +145,28 @@ function renderRent(){const out=el('rentResult');if(!out)return;const area=num(e
  const eff=(hasF&&hasU)?'أثر التأثيث قابل للمقارنة داخل هذه الشريحة من المصدر نفسه.':'أثر التأثيث لا يُحسب هنا لغياب طرفي المقارنة في الشريحة نفسها.';
  out.innerHTML=`${main}. الموقع: ${esc(locAr(r.location))}؛ الغرف: ${esc(r.rooms==='not_stated'?'غير مذكور في المصدر':r.rooms)}؛ فئة المساحة: ${esc(r.area_band==='not_stated'?'غير مذكورة في المصدر':r.area_band)}؛ التأثيث: ${esc(r.furnished==='furnished'?'مفروش':r.furnished==='unfurnished'?'غير مفروش':'غير مذكور في المصدر')}. ${eff} <span class="muted">المصدر: ${esc(r.source)}؛ الفترة: ${esc(r.period)}؛ العينة: ${esc(r.n)}؛ الثقة: ${esc(r.confidence)}؛ أسعار طلب استرشادية لا إحصاء رسمي ولا نموذج إيجار مدرب.</span>`;}
 function renderPrintReport(shouldPrint){const v=(typeof state!=='undefined')?state.valuation:null;const pr=el('printReport');if(!pr)return;
- if(!v){pr.innerHTML='<h1>بوصلة القرار</h1><p>لا توجد نتيجة تقييم بعد — احسب تقييمًا أولًا ثم اطبع التقرير.</p>';pr.classList.add('show');if(shouldPrint){pr.scrollIntoView();setTimeout(()=>window.print(),60)}return}
+ if(!v){pr.innerHTML='<h1>بوصلة القرار</h1><p>لا توجد نتيجة تقييم بعد — احسب تقييمًا أولًا ثم اطبع التقرير.</p>';pr.classList.add('show');return}
  const p=pinInfo();pr.innerHTML=`<h1>بوصلة القرار — تقرير تقييم</h1><p>من البيانات إلى الرؤية .. ومن الرؤية إلى القرار</p><table><tr><th>البند</th><th>القيمة</th></tr><tr><td>المدينة</td><td>${esc(v.cityAr)}</td></tr><tr><td>المساحة</td><td>${v.area} م²</td></tr><tr><td>التقدير</td><td>${fmtB(v.estimate)} جنيه</td></tr><tr><td>النطاق</td><td>${fmtB(v.low)} إلى ${fmtB(v.high)} جنيه</td></tr><tr><td>سعر المتر التقديري</td><td>${fmtB(v.ppsqm)} جنيه</td></tr><tr><td>ضريبة التصرفات التقديرية (2.5% من التقدير)</td><td>${fmtB(v.estimate*0.025)} جنيه خلال 60 يومًا عند الانطباق</td></tr>${p&&!p.invalid?`<tr><td>النقل والنيل</td><td>مونوريل ${p.mono.km.toFixed(1)} كم؛ قطار خفيف ${p.lrt.km.toFixed(1)} كم؛ نيل ${p.nile.toFixed(1)} كم</td></tr>`:''}</table><p>${esc(el('bundleConfidence')?.textContent||'')}</p>${window.__explanationLines&&window.__explanationLines().length?'<h2>'+esc(window.__explanationLines()[0])+'</h2>'+window.__explanationLines().slice(1).map(l=>'<p>'+esc(l)+'</p>').join(''):''}<p>الأساس أسعار طلب لا صفقات منفذة؛ النتيجة استرشادية ولا تغني عن فحص العقار والمستندات. © OpenStreetMap contributors (ODbL) لطبقات النقل والنيل والخدمات.</p>`;
- pr.classList.add('show');if(shouldPrint){pr.scrollIntoView();setTimeout(()=>window.print(),60)}}
-function printReport(){renderPrintReport(true)}
+ pr.classList.add('show')}
+const PRINT_HINT={ar:'التقرير ظاهر أسفل قسم التقييم؛ إن لم تفتح نافذة الطباعة، استخدم طباعة المتصفح (Ctrl+P) بعد تحديده.',en:'The report is shown below in the valuation section; if the print dialog did not open, select it and use browser print (Ctrl+P).',fr:'Le rapport est affiché ci-dessous dans la section évaluation ; si la fenêtre d’impression ne s’est pas ouverte, sélectionnez-le et utilisez l’impression du navigateur (Ctrl+P).',ru:'Отчёт показан ниже в разделе оценки; если окно печати не открылось, выделите его и используйте печать браузера (Ctrl+P).',zh:'报告显示在下方估值部分；如果打印对话框未打开，请选中它并使用浏览器打印（Ctrl+P）。',ja:'レポートは下の評価セクションに表示されています。印刷ダイアログが開かない場合は、選択してブラウザ印刷（Ctrl+P）を使ってください。',ko:'보고서는 아래 평가 섹션에 표시됩니다. 인쇄 대화상자가 열리지 않으면 선택한 뒤 브라우저 인쇄(Ctrl+P)를 사용하세요.',de:'Der Bericht steht unten im Bewertungsabschnitt; falls sich der Druckdialog nicht öffnete, markieren Sie ihn und nutzen Sie den Browserdruck (Strg+P).'};
+function printViaIframe(){const pr=el('printReport');if(!pr)return false;
+ try{const dir=document.documentElement.dir||'rtl';const lang=document.documentElement.lang||'ar';
+  const doc='<!DOCTYPE html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><title>بوصلة القرار — تقرير تقييم</title><style>'
+   +'body{font-family:sans-serif;color:#0a1f44;margin:24px}h1{color:#0a1f44;border-bottom:3px solid #c9a227;padding-bottom:8px}h2{color:#0a1f44}'
+   +'table{width:100%;border-collapse:collapse}td,th{border:1px solid #d8d2c4;padding:6px;text-align:start}th{background:#f2f5fa}'
+   +'@media print{body{margin:0}}</style></head><body>'+pr.innerHTML+'</body></html>';
+  let fr=el('dcPrintFrame');if(fr)fr.remove();
+  fr=document.createElement('iframe');fr.id='dcPrintFrame';fr.setAttribute('aria-hidden','true');
+  fr.style.cssText='position:fixed;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(fr);
+  fr.srcdoc=doc;
+  fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){showPrintHint()}};
+  return true}catch(e){return false}}
+function showPrintHint(){let h=el('printHint');if(!h){h=document.createElement('p');h.id='printHint';h.className='small muted';const pr=el('printReport');if(pr&&pr.parentNode)pr.after(h)}h.textContent=PRINT_HINT[document.documentElement.lang]||PRINT_HINT.ar}
+function printReport(){renderPrintReport(false);const pr=el('printReport');if(pr)try{pr.scrollIntoView()}catch(e){}
+ /* Print only via the hidden iframe: the main document never enters print
+    modal state, so navigation can never be left dead after printing. */
+ if(!printViaIframe())showPrintHint()}
 let wizStep=-1;
 const WIZ_I18N={
 ar:{next:'التالي',calc:'احسب التقييم',s1:v=>'الخطوة 1 من 4: المدينة الحالية «'+v+'». غيّرها من قائمة المدينة إن أردت، ثم اضغط «التالي».',s2:v=>'الخطوة 2 من 4: المساحة الحالية '+v+' م². عدّلها إن أردت، ثم اضغط «التالي».',s3:v=>'الخطوة 3 من 4: عدد الغرف الحالي '+v+'. عدّله إن أردت، ثم اضغط «التالي».',s4:(c,a,b)=>'الخطوة 4 من 4: تأكيد قبل الحساب — المدينة «'+c+'»، المساحة '+a+' م²، الغرف '+b+'. لن يتغير أي إدخال؛ اضغط «احسب التقييم» للحساب بهذه القيم.',result:(e,l,h)=>'النتيجة: التقدير '+e+' جنيه، النطاق '+l+' إلى '+h+' جنيه.',noResult:'لم تظهر نتيجة بعد؛ راجع خانات النموذج ثم احسب.',noSpeech:' (النطق الصوتي غير متاح في هذا المتصفح؛ تابع نصيًا من الخانة المحددة.)',speechFail:' (تعذر تشغيل النطق الصوتي؛ تابع نصيًا.)'},

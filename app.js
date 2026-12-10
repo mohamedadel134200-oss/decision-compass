@@ -99,10 +99,22 @@ function setMenuOpen(open){document.body.classList.toggle('menu-open',open);if(o
 $('menuBtn').addEventListener('click',()=>setMenuOpen(!document.body.classList.contains('menu-open')));$('navToggle').addEventListener('click',()=>{const c=document.body.classList.toggle('nav-hidden');$('navToggle').textContent=localizeText(c?'إظهار الأقسام':'إخفاء الأقسام')});
 $('overlay').addEventListener('click',()=>setMenuOpen(false));
 const VIEW_IDS=['home','valuation','tax','compass','creative','offerings','procedures','investor','land','coverage','method','account'];
-function showView(id){if(!VIEW_IDS.includes(id))id='home';document.body.classList.remove('menu-open');const _ov=$('overlay');if(_ov)_ov.style.display='none';const _sb=document.querySelector('.sidebar');if(_sb)_sb.style.removeProperty('pointer-events');const nt=$('navToggle');try{if(nt)nt.textContent=localizeText(document.body.classList.contains('nav-hidden')?'إظهار الأقسام':'إخفاء الأقسام')}catch(e){}document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('view-active',el.dataset.view===id));document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));setMenuOpen(false);if(['creative','investor','compass'].includes(id))try{updateCreativeFromValuation()}catch(e){}if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);window.scrollTo(0,0)}
-document.addEventListener('click',e=>{const a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null;if(!a)return;const id=a.getAttribute('href').slice(1);if(VIEW_IDS.includes(id)){e.preventDefault();try{showView(id)}catch(err){location.hash=id}}},true);window.addEventListener('afterprint',()=>{document.body.classList.remove('menu-open');const ov=$('overlay');if(ov)ov.style.display='';const sb=document.querySelector('.sidebar');if(sb)sb.style.removeProperty('pointer-events')});
-window.addEventListener('hashchange',()=>showView(location.hash.slice(1)||'home'));
-showView(location.hash.slice(1)||'home');
+/* Navigation is native-anchor driven (round 4): sidebar/hero links are plain
+   href="#view" anchors and NO handler preventDefaults them, so the hash
+   always changes on click even if every other handler throws. View switching
+   is driven by hashchange + the initial hash read below. */
+function renderView(id){if(!VIEW_IDS.includes(id))id='home';
+ document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('view-active',el.dataset.view===id));
+ document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id));
+ try{document.body.classList.remove('menu-open');const _ov=$('overlay');if(_ov)_ov.style.display='none';const _sb=document.querySelector('.sidebar');if(_sb)_sb.style.removeProperty('pointer-events');const nt=$('navToggle');if(nt)nt.textContent=localizeText(document.body.classList.contains('nav-hidden')?'إظهار الأقسام':'إخفاء الأقسام')}catch(e){}
+ try{if(['creative','investor','compass'].includes(id))updateCreativeFromValuation()}catch(e){}
+ try{window.scrollTo(0,0)}catch(e){}}
+function showView(id){if(!VIEW_IDS.includes(id))id='home';if(location.hash!=='#'+id)location.hash=id;else renderView(id)}
+window.addEventListener('hashchange',()=>{const id=location.hash.slice(1)||'home';try{renderView(id)}catch(e){try{document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('view-active',el.dataset.view===id));document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===id))}catch(_){}}});
+/* Close the mobile menu on nav click WITHOUT touching default navigation. */
+document.addEventListener('click',e=>{try{const a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null;if(a&&VIEW_IDS.includes(a.getAttribute('href').slice(1)))setMenuOpen(false)}catch(err){}});
+window.addEventListener('afterprint',()=>{document.body.classList.remove('menu-open');const ov=$('overlay');if(ov)ov.style.display='';const sb=document.querySelector('.sidebar');if(sb)sb.style.removeProperty('pointer-events')});
+renderView(location.hash.slice(1)||'home');
 $('valuationForm').addEventListener('submit',e=>{e.preventDefault();if(!state.coveredCity){state.valuation=null;clearExplanation();$('valuationResult').innerHTML=`<span class="pill warn">منطقة صمت</span>&nbsp;لا توجد بيانات تقييم كافية في ${selectedCityAr()} لبناء تقدير موثوق. التغطية الحالية تشمل 12 مدينة؛ الأولوية جمع بيانات موثقة بالمصدر والتاريخ، لا اختلاق رقم.`;$('comparables').innerHTML='<p>لا توجد بيانات مماثلة كافية في هذه المدينة.</p>';updateReport();updateCreativeFromValuation();renderSegments();return}const area=parseArea($('area').value);if(!(area>=20&&area<=2000)){$('valuationResult').innerHTML='<span class="pill warn">مساحة غير صالحة</span>&nbsp;أدخل مساحة بين 20 و2000 م² ثم احسب التقييم.';clearExplanation();return}state.userArea=area;$('area').value=String(area);const est=predict(buildFeatures());const q=MODEL.range_relative_q;const low=Math.max(est*(1-q),est*0.02),high=est*(1+q);const city=state.coveredCity;const asking=parseMoney($('asking').value);let verdict='';if(asking>0){const dev=(asking-est)/est*100;verdict=`<p>السعر المطلوب ${fmtMoney(asking)} جنيه، بانحراف ${dev.toFixed(1)}% عن التقدير. ${asking>=low&&asking<=high?'<span class="pill good">داخل النطاق</span>':asking>high?'<span class="pill warn">أعلى من النطاق</span>':'<span class="pill info">أقل من النطاق</span>'}</p>`}
  state.valuation={cityAr:DATA.city_ar[city]||city,district:$('district').value,area,estimate:est,low,high,ppsqm:est/area};
  state.explanation=computeExplanation(est);renderExplanation();
@@ -153,7 +165,19 @@ function applyLang(lang){const t=I18N[lang];document.documentElement.lang=lang;d
 let langApplying=false,langQueued=null;function requestLang(lang){if(!lang)return;if(lang===currentLang&&lang===appliedLang){syncLangSelect();return}if(langApplying){langQueued=lang;return}langApplying=true;try{applyLang(lang)}finally{langApplying=false;if(langQueued&&langQueued!==currentLang){const q=langQueued;langQueued=null;requestLang(q)}else langQueued=null}}$('langSelect').addEventListener('change',e=>requestLang(e.target.value));$('langSelect').addEventListener('input',e=>requestLang(e.target.value));
 $('sellerBtn').addEventListener('click',()=>{const m={urgent:'قد تعني ضغط بيع أو سعرًا غير قابل للتفاوض؛ اطلب سبب الاستعجال وآخر مماثلة وتاريخها.',luxury:'وصف تسويقي؛ اطلب مواصفات التشطيب والصور والفواتير وقارن بالمماثلات.',paper:'كلمة تقريبًا خطر؛ لا تدفع قبل رؤية سند الملكية وحصة الأرض والمخالفات.',install:'احسب القيمة الحالية بمعدل خصم معلن وقارنها بسعر الكاش.'};$('sellerResult').textContent=m[$('sellerPhrase').value]});
 $('lawClockBtn').addEventListener('click',()=>{const date=($('lawClockDate').value||$('dispDate').value||'').trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){$('lawClockResult').textContent='أدخل تاريخ التصرف بصيغة سنة-شهر-يوم، مثال 2026-11-15.';return}const iso=addDaysISO(date,60);const days=Math.ceil((new Date(iso+'T00:00:00Z')-new Date())/86400000);const status=days>=0?`متبقي ${days} يومًا على آخر موعد`:`انتهت المهلة منذ ${Math.abs(days)} يومًا`;const next=days>=0?'جهّز السداد والتحقق الرسمي قبل آخر موعد':'راجع مصلحة الضرائب فورًا لمعرفة الموقف والمقابل المستحق';$('lawClockResult').textContent=`تاريخ التصرف: ${date}. آخر موعد تقريبي للسداد: ${iso}. الحالة: ${status}. الخطوة التالية: ${next}. هذا عدّ تقريبي لا يغني عن التحقق الرسمي.`});
-function renderPassport(){const out=$('passportResult');if(!out)return;const base=$('decisionReport').textContent;if(!state.valuation&&!state.law6&&!state.disposal&&!state.annual){out.textContent='احسب تقييمًا أو ضريبة أولًا.';return}let hash=0;for(let i=0;i<base.length;i++)hash=(hash*31+base.charCodeAt(i))>>>0;out.textContent=`رقم جواز القرار المحلي: DC-${String(hash).padStart(10,'0')}. يربط نتائج جلستك الحالية فقط، وليس رقمًا رسميًا.`}
+/* The passport number is issued ONCE per session and never recomputed:
+   it is derived from language-independent state (not the localized report
+   text, whose hash changed on every language switch) and persisted in
+   sessionStorage, so language switches/re-renders keep the same number. */
+try{const _pn=sessionStorage.getItem('dc_passport_number');if(_pn){state.passportNumber=_pn;state.passportIssued=true}}catch(e){}
+function issuePassportNumber(){if(state.passportNumber)return state.passportNumber;
+ const v=state.valuation;const seed=v?[v.cityAr,v.area,Math.round(v.estimate),Math.round(v.low),Math.round(v.high),$('asking')?.value||''].join('|')
+  :['tax',$('turnover')?.value||'',$('dispValue')?.value||'',$('rentValue')?.value||''].join('|');
+ let hash=0;for(let i=0;i<seed.length;i++)hash=(hash*31+seed.charCodeAt(i))>>>0;
+ state.passportNumber='DC-'+String(hash).padStart(10,'0');
+ try{sessionStorage.setItem('dc_passport_number',state.passportNumber)}catch(e){}
+ return state.passportNumber}
+function renderPassport(){const out=$('passportResult');if(!out)return;if(!state.valuation&&!state.law6&&!state.disposal&&!state.annual){out.textContent='احسب تقييمًا أو ضريبة أولًا.';return}out.textContent=`رقم جواز القرار المحلي: ${issuePassportNumber()}. يربط نتائج جلستك الحالية فقط، وليس رقمًا رسميًا.`}
 $('passportBtn').addEventListener('click',()=>{state.passportIssued=true;renderPassport()});
 
 $('autoSearchBtn').addEventListener('click',renderAutoSearch);
