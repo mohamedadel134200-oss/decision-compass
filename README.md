@@ -1,0 +1,197 @@
+# بوصلة القرار — DECISION COMPASS
+
+من البيانات إلى الرؤية .. ومن الرؤية إلى القرار
+
+**الرابط الحي:** https://mohamedadel134200-oss.github.io/decision-compass/
+
+منصة وطنية للذكاء العقاري والاستثماري تخدم ثلاثة محاور مترابطة تحت سقف واحد:
+
+1. **التقييم العقاري الذكي** — حلول مبتكرة للتقييم العقاري وتحليل أسعار العقارات
+2. **مساعد ذكي للتيسيرات الضريبية** — خدمة الممولين والمستثمرين وتمكينهم من الاستفادة بحزم التيسيرات الضريبية
+3. **بوصلة القرار** — تقارير وتحليلات اقتصادية ومالية لدعم صانعي السياسات
+
+## أقسام المنصة الاثنا عشر
+
+الرئيسية، التقييم العقاري الذكي، مساعد ذكي للتيسيرات الضريبية، بوصلة القرار، المختبر الإبداعي، الطروحات والإسكان، مكتب الإجراءات، حزمة المستثمر، حماية الأراضي، التغطية والأصول، المنهجية والمصادر، حسابي.
+
+## المعمارية
+
+هذا المستودع هو **نسخة العرض العامة الثابتة** (Public Demo): HTML/CSS/JavaScript مع `data.json` و`model.json`، ويعمل نموذج HistGradientBoosting مدمج داخل متصفح المستخدم مباشرة. لا توجد حسابات ولا بصمة ولا حفظ خادمي في نسخة العرض، وذلك بتصميم مقصود؛ لا تغادر مدخلاتك متصفحك.
+
+توجد حزم خلفية منفصلة بلغة Python (FastAPI + SQLite) خارج هذا المستودع — تشمل الحسابات وتسجيل الدخول والبصمة وسوق البيع وطلبات الشراء والتنبيهات — وهي غير منشورة ولا منشّرة بعد، ولا تُدّعى هنا كوظائف عاملة.
+
+الواجهة بالعربية + 7 لغات (English, Français, Русский, 中文, 日本語, 한국어, Deutsch)، مع وضع ليلي وتكبير خط وتقليل حركة وقراءة صوتية للنتائج حيث يدعم المتصفح ذلك.
+
+## البيانات
+
+- **906 إعلانات منظفة** بأسعار معروضة (Asking Prices)، من 1,000 صف خام، في **12 مدينة** ومن **4 بوابات** وتشمل **260 كمبوندًا**.
+- صعيد مصر: **0 إعلانات** في البيانات الحالية، ويظهر كمنطقة بلا بيانات كافية لا كرقم مختلق.
+- وسيط سعر المتر: **69,260 جنيه/م²** لكل الإعلانات، و**62,575 جنيه/م²** لأحدث شهر (2026-11، ن=538).
+- الأساس دائمًا أسعار معروضة في الإعلانات، **ليست أسعار صفقات منفذة**.
+
+## أداء النموذج
+
+كل الأخطاء مقابل أسعار معروضة، لا صفقات منفذة:
+
+| النموذج | MAPE تقسيم عشوائي | MAPE حجب كمبوندات كاملة | MdAPE عشوائي | MdAPE حجب كمبوندات |
+|---|---|---|---|---|
+| المدمج في المتصفح (HistGradientBoosting) | 30.39% | 36.75% | 21.2% | 26.7% |
+| مجموعة بايثون الكاملة | 28.80% | 37.16% | — | — |
+
+يعرض التقييم نطاقًا سعريًا ومماثلات ومؤشر ثقة، ولوحة «لماذا هذا الرقم؟» بمساهمات تقريبية محسوبة بتغيير عامل واحد في كل مرة داخل النموذج نفسه (ليست قيم SHAP؛ تفسير SHAP الدقيق يخص نموذج بايثون الكامل).
+
+## قواعد الأمانة
+
+- الامتناع عن إصدار رقم في المناطق بلا بيانات كافية، بدل اختلاق تقدير.
+- التنبؤ المستقبلي مقفول حتى تتوفر سلسلة شهرية منتظمة لستة أشهر على الأقل.
+- الإيجار لا يُشتق أبدًا من سعر البيع بعائد مفترض؛ نطاقات الإيجار الاسترشادية موسومة بالمصدر والفترة.
+- إحداثيات موقع العقار تُستخدم فقط لحساب القرب من المترو والمونوريل والقطار الخفيف والنيل والخدمات، ولا تدخل في رقم التقييم نفسه.
+- كل رقم بمصدر وأساس وعينة وتاريخ، أو لا يظهر.
+
+## البحث الآلي
+
+بحث آلي كل 6 ساعات في طبقة الجمع الخلفية (المصادر الرسمية أولًا ثم غير الرسمية)، وكل عنصر جديد ينتظر مراجعة بشرية قبل النشر — لا يوجد نشر تلقائي. تعرض المنصة لقطة حالة مؤرخة صراحة (الحالة كما في 10 ديسمبر 2026: آخر تشغيل موثق رقم 44 انتهى 11:03 بتوقيت القاهرة بـ5 عناصر جديدة بانتظار المراجعة وعنصر مكرر واحد، وإجمالي المنتظر 114 عنصرًا)، ولا تدّعي أنها بث حي داخل الصفحة العامة.
+
+## التشغيل محليًا
+
+أي خادم ملفات ثابت يكفي، مثلًا:
+
+```bash
+python3 -m http.server 8000
+```
+
+ثم افتح `http://127.0.0.1:8000/index.html`.
+
+## دليل الملفات
+
+| الملف | الوصف |
+|---|---|
+| `index.html` | هيكل المنصة وأقسامها الاثنا عشر |
+| `app.js` | منطق التقييم والضرائب والمؤشرات والترجمة لثماني لغات ولوحة تفسير التقييم |
+| `bundle.js` | طبقة الحزمة المميزة: مؤشر الثقة، الخريطة الحرارية، التقرير القابل للطباعة، التنبيهات، الإيجار المقسم |
+| `data.json` | تجميعات الإعلانات والمؤشرات والتغطية الجغرافية وبيانات النقل والإيجار |
+| `model.json` | النموذج المدمج (أشجار HistGradientBoosting) وقياسات خطئه |
+| `logo.jpg` | الشعار الرسمي للمنصة |
+
+## الفريق والسياق
+
+**فريق بوصلة العقار:**
+
+- أحمد حسام الدين حسين — قائد الفريق، مهندس بيانات
+- محمد عادل إسماعيل — محلل بيانات وذكاء اصطناعي
+- يوسف عصام فتحي — محلل بيانات
+
+المشروع معدّ لهاكاثون IMPACT للذكاء الاصطناعي في المالية العامة، الذي تنظمه وزارتا المالية والاتصالات وتكنولوجيا المعلومات مع ITIDA، والمسار الأساسي هو **RE-01: التقييم العقاري الذكي**، مع محورَي التيسيرات الضريبية وبوصلة القرار كوحدتين داعمتين مترابطتين.
+
+## حدود معروفة
+
+- فحوص على جهاز حقيقي لم تُستكمل بعد: سماع القراءة الصوتية، الإملاء الصوتي بالميكروفون، وملف PDF المحفوظ فعليًا من حوار الطباعة.
+- بيانات ناقصة لا تتوفر علنًا: الصفقات المنفذة الرسمية، بيانات الإيجار الخام المرخصة، سجل أراضي الدولة على مستوى القطعة.
+- النموذج يتنبأ بأسعار معروضة لا بقيم صفقات مؤكدة، وخطؤه عند حجب كمبوندات كاملة أعلى من التقسيم العشوائي كما هو معلن أعلاه.
+
+## روابط رسمية
+
+- وزارة المالية: https://mof.gov.eg
+- مصلحة الضرائب المصرية: https://www.eta.gov.eg
+- وزارة الاتصالات وتكنولوجيا المعلومات: https://mcit.gov.eg/
+- بوابة مصلحة الضرائب للتقديم: https://ssp.eta.gov.eg/
+
+---
+
+# Decision Compass — بوصلة القرار
+
+From data to vision .. and from vision to decision
+
+**Live URL:** https://mohamedadel134200-oss.github.io/decision-compass/
+
+A national real-estate and investment intelligence platform serving three connected axes under one roof:
+
+1. **Smart Real-Estate Valuation** — innovative solutions for property valuation and price analysis
+2. **Smart Tax-Facilitation Assistant** — serving taxpayers and investors and enabling them to benefit from tax-facilitation packages
+3. **Decision Compass** — economic and financial reports and analytics supporting policymakers
+
+## The twelve sections
+
+Home, Smart Real-Estate Valuation, Smart Tax-Facilitation Assistant, Decision Compass, Creative Lab, Offerings & Housing, Procedures Office, Investor Pack, Land Protection, Coverage & Assets, Methodology & Sources, My Account.
+
+## Architecture
+
+This repository is the **public static demo**: HTML/CSS/JavaScript with `data.json` and `model.json`, running a compact HistGradientBoosting model directly in the user's browser. There are no accounts, no fingerprint and no server storage in the demo, by design; your inputs never leave your browser.
+
+Separate Python backend packages (FastAPI + SQLite) exist outside this repository — including accounts, login, fingerprint/passkey, the sale market, purchase requests and alerts — and are not published or deployed yet; they are not claimed here as working functions.
+
+The interface runs in Arabic + 7 languages (English, Français, Русский, 中文, 日本語, 한국어, Deutsch), with night mode, font enlargement, reduced motion and read-aloud results where the browser supports them.
+
+## Data
+
+- **906 cleaned listings** at asking prices, from 1,000 raw rows, across **12 cities** and **4 portals**, covering **260 compounds**.
+- Upper Egypt: **0 listings** in the current data, shown as an area without sufficient data rather than an invented number.
+- Median price per m²: **EGP 69,260/m²** across all listings, and **EGP 62,575/m²** for the latest month (2026-11, n=538).
+- The basis is always asking prices in listings, **not executed transaction prices**.
+
+## Model performance
+
+All errors are against asking prices, not executed sales:
+
+| Model | MAPE random split | MAPE compound holdout | MdAPE random | MdAPE compound holdout |
+|---|---|---|---|---|
+| Browser compact (HistGradientBoosting) | 30.39% | 36.75% | 21.2% | 26.7% |
+| Full Python ensemble | 28.80% | 37.16% | — | — |
+
+A valuation shows a price range, comparables, a confidence indicator, and a "Why this number?" panel with approximate contributions computed by changing one factor at a time in the same model (not SHAP values; exact SHAP explanation belongs to the full Python model).
+
+## Honesty rules
+
+- Abstention instead of a number in areas without sufficient data.
+- Future forecasting stays locked until a regular monthly series of at least six months exists.
+- Rent is never derived from the sale price by an assumed yield; indicative rent zones are labelled by source and period.
+- Property coordinates are used only to compute proximity to the metro, monorail, light rail, the Nile and services; they do not enter the valuation number itself.
+- Every number carries a source, basis, sample and date — or it does not appear.
+
+## Auto-collect
+
+An automatic search runs every 6 hours in the backend collection layer (official sources first, then unofficial), and every new item waits for human review before publishing — there is no auto-publishing. The platform shows an explicitly dated status snapshot (as of 10 December 2026: latest verified run #44 finished at 11:03 Cairo time with 5 new items pending review and 1 duplicate; 114 items pending in total) and does not pretend to be a live feed inside the public page.
+
+## Running locally
+
+Any static file server works, for example:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open `http://127.0.0.1:8000/index.html`.
+
+## File guide
+
+| File | Description |
+|---|---|
+| `index.html` | Platform structure and its twelve sections |
+| `app.js` | Valuation, tax and indicator logic, eight-language i18n, and the valuation explanation panel |
+| `bundle.js` | Distinctive bundle layer: confidence indicator, heatmap, printable report, alerts, segmented rent |
+| `data.json` | Listing aggregates, indicators, geographic coverage, transport and rent data |
+| `model.json` | The compact model (HistGradientBoosting trees) and its error measurements |
+| `logo.jpg` | The platform's official logo |
+
+## Team and context
+
+**Bouslat Al-Aqar team (فريق بوصلة العقار):**
+
+- Ahmed Hossam El Din Hussein — team leader, data engineer
+- Mohamed Adel Ismail — data analyst and AI
+- Youssef Essam Fathy — data analyst
+
+The project is prepared for the IMPACT Hackathon for AI in public finance, run by Egypt's Ministries of Finance and Communications and Information Technology with ITIDA. The primary track is **RE-01: Smart Real-Estate Valuation**, with the tax-facilitation and Decision Compass axes as connected supporting modules.
+
+## Known limits
+
+- Real-device checks not yet completed: hearing read-aloud speech, microphone dictation, and actual saved PDF bytes from the print dialog.
+- Missing data not publicly available: official executed transactions, licensed raw rent data, and a per-parcel state-land registry.
+- The model predicts asking prices, not confirmed transaction values, and its compound-holdout error is higher than its random-split error, as disclosed above.
+
+## Official links
+
+- Ministry of Finance: https://mof.gov.eg
+- Egyptian Tax Authority: https://www.eta.gov.eg
+- Ministry of Communications and Information Technology: https://mcit.gov.eg/
+- Tax Authority submission portal: https://ssp.eta.gov.eg/
