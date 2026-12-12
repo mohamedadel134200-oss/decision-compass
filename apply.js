@@ -281,7 +281,7 @@ function govSingleResultHTML(){  // D219/D211: result re-rendered from state —
  return `${govSingleStale?`<p><span class="pill warn">${L('نتيجة قديمة — تغيّرت المدخلات بعد الحساب؛ أعد الحساب قبل الإضافة إلى قائمة المراجعة أو التنزيل أو الطباعة.','Stale result — inputs changed after calculation; recalculate before queueing, downloading or printing.')}</span></p>`:''}
  <b>${L8('التقدير الاسترشادي','Indicative estimate','Estimation indicative','Ориентировочная оценка','指示性估值','目安の評価額','참고 추정가','Indikative Schätzung')}: <span class="big">${fmt(r.estimate)} ${L('جنيه','EGP')}</span></b> — ${esc(L(ent.ar,ent.en))} · ${esc(r.ref)}<br>
  ${esc(govCityLabel(r.input.city))}${r.input.district?' / '+esc(govDistrictLabel(r.input.district)):''} · ${esc(govTypeLabel(r.input.propertyType))} · ${esc(r.input.areaSqm)} م²<br>
- ${L('النطاق','Range')}: ${fmt(r.low)} – ${fmt(r.high)} ${L('جنيه','EGP')} · ${fmt(r.ppsqm)} ${L('جنيه/م²','EGP/m²')} · ${L('الموثوقية','Reliability')}: ${esc(rel)}${pill}${govAreaContext(r)}<br>
+ ${L('النطاق','Range')}: <bdi dir="ltr">${fmt(r.low)} – ${fmt(r.high)}</bdi> ${L('جنيه','EGP')} · ${fmt(r.ppsqm)} ${L('جنيه/م²','EGP/m²')} · ${L('الموثوقية','Reliability')}: ${esc(rel)}${pill}${govAreaContext(r)}<br>
  ${(r.input.areaSqm<=30||r.input.areaSqm>=1000)?`<br><span class="pill warn">${L('تنبيه حدود المساحة','Area-boundary caution')}</span> <span class="small">${L('المساحة قرب حد النطاق المسموح (20–2000 م²)؛ الاستقراء عند الحدود استرشادي ويحتاج مراجعة ميدانية قبل الاعتماد.','Area is near the allowed-range boundary (20–2000 m²); boundary extrapolation is indicative and needs field review before reliance.')}</span>`:''}
  ${Array.isArray(r.notes)&&r.notes.length?'<span class="small muted">'+esc(r.notes.map(n=>(n&&typeof n==='object')?String(n[document.documentElement.lang]||n.en||n.ar||''):String(n??'')).join(' '))+'</span><br>':''}
  <span class="small muted">${L('أساس أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة.','Asking-price basis (906 listings), not executed transactions; subject to human/committee review.')}</span><br>
@@ -412,10 +412,13 @@ function renderGov(){
  const tplAr=$('govBulkTemplateAr');
  if(tplAr&&!tplAr.dataset.govBound){tplAr.dataset.govBound='1';tplAr.addEventListener('click',()=>{  /* D224 Arabic-header template */
   dlCsv('bulk-valuation-template-ar.csv','\uFEFFالمرجع,المدينة,الحي,الكمبوند,نوع العقار,التشطيب,طريقة الدفع,سنوات التقسيط,نسبة المقدم,المساحة,الغرف,الحمامات,السعر المطلوب\nمثال-001,القاهرة الجديدة,,,شقة,تشطيب كامل,كاش,,,120,3,2,12000000\n');});}
- el.querySelectorAll('[data-gov-tool]').forEach(a=>a.addEventListener('click',()=>{const q=$('govReviewQueue');if(q){q.setAttribute('tabindex','-1');q.scrollIntoView({behavior:'smooth'});q.focus({preventScroll:true});}}));
+ /* D437: bulk entry lands on the bulk form's file-choice step (choose-file
+   button), not the review queue below it. */
+ const _goBulkForm=()=>{const q=$('govReviewQueue');if(q)q.scrollIntoView({behavior:'smooth'});const f=$('govBulkChoose')||$('govBulkUpload');if(f)f.focus({preventScroll:true});};
+ el.querySelectorAll('[data-gov-tool]').forEach(a=>a.addEventListener('click',_goBulkForm));
  const _scrollTo=(id,focusId)=>{const t=$(id);if(t)t.scrollIntoView({behavior:'smooth'});const f=focusId&&$(focusId);if(f)f.focus({preventScroll:true});};
  const _gs=$('govGoSingle'); if(_gs)_gs.addEventListener('click',()=>_scrollTo('govSingleForm','govSingleEntity'));
- const _gb=$('govGoBulk'); if(_gb)_gb.addEventListener('click',()=>{const q=$('govReviewQueue');if(q)q.setAttribute('tabindex','-1');_scrollTo('govReviewQueue','govReviewQueue');});
+ const _gb=$('govGoBulk'); if(_gb)_gb.addEventListener('click',_goBulkForm);
  const _gr=$('govGoReview'); if(_gr)_gr.addEventListener('click',()=>{const q=$('govReviewQueue');if(q)q.setAttribute('tabindex','-1');_scrollTo('govReviewQueue','govReviewQueue');});
  const chooseEntity=ei=>{captureGovSingle();govSingle.entity=ei;govGuideNote='';
   if(window.DCGovBulk&&window.DCGovBulk.setBulkEntity)window.DCGovBulk.setBulkEntity(ei);
@@ -548,14 +551,18 @@ function renderEst(){
   <p class="small muted">${L('القواعد: كل القيم ≥ صفر؛ النسب بين 0 و100؛ منخفض ≤ أوسط ≤ مرتفع في كل صف؛ والزمن بمساعدة المنظومة لا يتجاوز الزمن اليدوي. لا تُقيَّد القيم بصمت.','Rules: every value ≥ 0; percentages 0–100; Low ≤ Base ≤ High in every row; assisted time must not exceed manual time. Values are never silently clamped.')}</p>`;
   return;}
  const r=estCompute(estVals);
- const row=(ar,en,f)=>`<tr><td>${L(ar,en)}</td><td>${f(r[0])}</td><td>${f(r[1])}</td><td>${f(r[2])}</td><td><b>${f(r[0])} – ${f(r[2])}</b></td></tr>`;
+ /* D435: citable range is always low→high. Scenario columns are input
+    Low/Base/High; outputs need not be monotonic (assisted time is an inverse
+    driver), so the citable range is min→max across the three scenarios and
+    is LTR-isolated so RTL rendering never shows it high→low. */
+ const row=(ar,en,f)=>{const num=x=>parseFloat(String(f(x)).replace(/[^0-9.\-]/g,''))||0;const vals=[r[0],r[1],r[2]];const lo=vals.reduce((a,b)=>num(b)<num(a)?b:a),hi=vals.reduce((a,b)=>num(b)>num(a)?b:a);return `<tr><td>${L(ar,en)}</td><td>${f(r[0])}</td><td>${f(r[1])}</td><td>${f(r[2])}</td><td><b><bdi dir="ltr">${f(lo)} – ${f(hi)}</bdi></b></td></tr>`;};
  out.innerHTML=`<div class="table-scroll"><table><thead><tr><th>${L('المخرج','Output')}</th><th>${L('منخفض','Low')}</th><th>${L('أوسط (داخل النطاق)','Base (inside range)')}</th><th>${L('مرتفع','High')}</th><th>${L('النطاق القابل للاستشهاد','Citable range')}</th></tr></thead><tbody>
  ${row('طلبات معالَجة (طلب/سنة)','Processed requests (/year)',x=>fmt(x.processed))}
  ${row('وقت موفر (ساعة/سنة)','Time saved (hours/year)',x=>fmt(x.hours))}
  ${row('وقت موفر (سنة عمل/سنة)','Time saved (staff-years/year)',x=>fmt2(x.years))}
  ${row('منازعات متفاداة (حالة/سنة)','Disputes avoided (cases/year)',x=>fmt(x.disputes))}
  ${row('قيمة وقت عمل محرَّر (جنيه/سنة) — ليست توفيرًا نقديًا','Freed staff-time value (EGP/year) — not a cash saving',x=>fmt(x.value))}
- </tbody></table></div><p class="small muted">${L('يُستشهد بالنطاق كاملًا فقط، والسيناريو الأوسط داخل النطاق لا بدلًا منه. الأثر صفر عند تبنٍّ صفر.','Cite the full range only; the base scenario sits inside the range, never instead of it. Impact is zero at zero adoption.')}</p>`;
+ </tbody></table></div><p class="small muted">${L('يُستشهد بالنطاق كاملًا فقط (من الأدنى إلى الأعلى دائمًا)، والسيناريو الأوسط داخل النطاق لا بدلًا منه. الأعمدة منخفض/أوسط/مرتفع لترتيب قيم المدخلات؛ وزمن بمساعدة المنظومة عامل عكسي (زيادته تخفض الوقت الموفَّر)، لذا قد لا تتصاعد المخرجات مع الأعمدة — النطاق القابل للاستشهاد مرتب من الأدنى إلى الأعلى عبر السيناريوهات الثلاثة. الأثر صفر عند تبنٍّ صفر.','Cite the full range only (always low to high); the base scenario sits inside the range, never instead of it. Low/Base/High order the input values; assisted time is an inverse driver (more of it means less time saved), so outputs need not rise across the columns — the citable range is sorted low to high across the three scenarios. Impact is zero at zero adoption.')}</p>`;
 }
 
 /* ---------------- FRA 191 standards page + checklist ---------------- */
@@ -810,8 +817,14 @@ function showRent(keep){
  const rangeTxt=(row.median!=null&&row.low!=null&&row.high!=null)?`<br>${L('النطاق الموثق في المصدر','Documented source range')}: ${fmt(row.low)} – ${fmt(row.high)} ${L('جنيه/شهر','EGP/month')}.`
    :(row.median!=null?`<br>${L('لا نطاق موثق في المصدر لهذه الشريحة — الرقم الوسطي وحده.','No documented range in the source for this segment — central figure only.')}`:'');
  const perTxt=row.per_m2?`<br>${L('فحص مستقل بسعر المتر (لا يحل محل الرقم الوسطي)','Separate per-m² cross-check (never replaces the central figure)')}: ${row.per_m2} ${L('جنيه/م²','EGP/m²')}${row.median?'؛ '+L('المساحة الضمنية في المصدر نحو','implied source area ≈')+' '+fmt(Math.round(row.median/row.per_m2))+' م²':''}.`:'';
- const furnWarn=(sel.furn!=='any'&&row.furnished!==sel.furn)?`<br><span class="pill warn">${L('التأثيث غير منعكس في هذا الرقم','Furnishing is not reflected in this figure')}</span>`:'';
- out.innerHTML=`<b>${L('إيجار شهري استرشادي','Indicative monthly rent')}</b> — ${level} · ${row._tier==='A'?L('شريحة مرجعية (المستوى أ)','Benchmark segment (Tier A)'):L('شريحة استشهادية (المستوى ب)','Citation-grade segment (Tier B)')}<br>${main}${rangeTxt}${perTxt}${furnWarn}
+ /* D436: explain the matching level and any fallback at point of use, so a
+    reference figure for a different slice is never read as the requested one. */
+ const levelTxt={L0:L('L0 — مطابقة تامة: الموقع والغرف والتأثيث كما اخترت.','L0 — exact match: location, rooms and furnishing as selected.'),
+  L1:L('L1 — لا توجد شريحة مطابقة تمامًا لاختيارك (الموقع والغرف والتأثيث معًا)؛ الرقم المرجعي أدناه لشريحة قريبة في الموقع والغرف نفسهما لكن بتأثيث مختلف أو غير مذكور في المصدر — لا تقرأه كرقم الشريحة المطلوبة.','L1 — no segment exactly matches your selection (location, rooms and furnishing together); the reference figure below is for a nearby segment at the same location and rooms but with different or unstated furnishing — do not read it as the requested segment’s figure.'),
+  L2:L('L2 — لا توجد شريحة لعدد الغرف المختار في هذا الموقع؛ الرقم المرجعي أدناه لشريحة الموقع نفسه دون تحديد غرف في المصدر — لا تقرأه كرقم غرفك.','L2 — no segment for your selected room count at this location; the reference figure below is for the same location with rooms unstated in the source — do not read it as your room count’s figure.'),
+  L3:L('L3 — لا توجد شريحة مطابقة في الموقع المختار؛ الرقم المرجعي أدناه بديل من المدينة نفسها (موقع آخر فيها) — لا تقرأه كرقم موقعك المختار.','L3 — no matching segment at the selected location; the reference figure below is a same-city fallback (another location in the city) — do not read it as your selected location’s figure.')}[level]||'';
+ const furnWarn=(sel.furn!=='any'&&row.furnished!==sel.furn)?`<br><span class="pill warn">${L('التأثيث غير منعكس في هذا الرقم: اخترت '+(sel.furn==='furnished'?'مفروشًا':'غير مفروش')+' والشريحة المعروضة '+(row.furnished==='furnished'?'مفروشة':row.furnished==='unfurnished'?'غير مفروشة':'غير مذكورة التأثيث في المصدر')+'؛ لا توجد شريحة '+(sel.furn==='furnished'?'مفروشة':'غير مفروشة')+' مطابقة هنا، فهذا رقم مرجعي لشريحة أخرى لا رقم طلبك.','Furnishing is not reflected in this figure: you selected '+sel.furn+' and the segment shown is '+(row.furnished==='not_stated'?'unstated in the source':row.furnished)+'; no matching '+sel.furn+' segment exists here, so this is a reference figure for another segment, not your request’s figure.')}</span>`:'';
+ out.innerHTML=`<b>${L('إيجار شهري استرشادي','Indicative monthly rent')}</b> — ${level} · ${row._tier==='A'?L('شريحة مرجعية (المستوى أ)','Benchmark segment (Tier A)'):L('شريحة استشهادية (المستوى ب)','Citation-grade segment (Tier B)')}<br><span class="small muted">${levelTxt} ${L('هذا قسم الإيجار المستقل؛ اختصار الإيجار داخل قسم التقييم شريحة مختلفة من بيانات الإيجار نفسها وقد يعطي رقمًا مختلفًا بمصدر ومقياس مختلفين — كل رقم موسوم بشريحته.','This is the independent rent section; the rent shortcut inside the valuation section is a different slice of the same rent data and may give a different figure from a different source and measure — each figure is labelled with its segment.')}</span><br>${main}${rangeTxt}${perTxt}${furnWarn}
  <br>${L('الموقع','Location')}: ${esc(rentPlaceLabel(row.location))}؛ ${L('الغرف','Bedrooms')}: ${esc(rentFieldLabel(row.rooms))}؛ ${L('التأثيث في المصدر','Furnishing in source')}: ${esc(rentFieldLabel(row.furnished))}؛ ${L('فئة المساحة','Area band')}: ${esc(rentFieldLabel(row.area_band))}.
  <br>${L('المصدر','Source')}: ${esc(row.source||L('غير معروف','unknown'))}؛ ${L('الفترة','Period')}: ${esc(row.period||L('غير معروف','unknown'))}؛ ${L('العينة','Sample')}: ${esc(row.n||L('غير مذكورة','not stated'))}؛ ${L('الثقة','Confidence')}: ${esc(row.confidence||'')}.
  <br><span class="small muted">${L('إيجار معروض استرشادي من بيانات إيجار فقط؛ لا يُشتق من سعر البيع ولا يُدمج مع مصادر أخرى.','Indicative asking rent from rent data only; never derived from a sale price and never merged with other sources.')}</span>`;
