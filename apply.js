@@ -74,35 +74,75 @@ function estCompute(v){
  const num=x=>Math.max(0,Number(x)||0);
  return [0,1,2].map(i=>{
   const processed=num(v.N[i])*pct(v.a[i]);
-  const hours=processed*((Number(v.tm[i])||0)-(Number(v.ta[i])||0));
+  const tm=num(v.tm[i]),ta=Math.min(num(v.ta[i]),tm);  // D194: impossible times never yield negative savings
+  const hours=processed*(tm-ta);
   return {processed,hours,years:hours/2244,disputes:processed*pct(v.d0[i])*pct(v.r[i]),value:hours*num(v.c[i])};});
 }
+let govSingle={entity:0,ref:'GOV-001',city:'New Cairo',district:'',compound:'',ptype:'Apartment',finishing:'Fully Finished',payment:'Cash',years:5,down:20,area:120,beds:3,baths:2,asking:12000000};
+let govSingleLast=null;
+const GOV_TYPES=[['Apartment','شقة'],['Villa','فيلا'],['Chalet','شاليه'],['Townhouse','تاون هاوس'],['Twin House','توين هاوس'],['Duplex','دوبلكس'],['Studio','استوديو'],['Penthouse','بنتهاوس'],['Hotel Apartment','شقة فندقية'],['Commercial','تجاري'],['Medical','طبي'],['iVilla','آي فيلا'],['Compound Project','مشروع كمبوند'],['Building','مبنى']];
+function govCities(){try{if(typeof DATA!=='undefined'&&DATA&&DATA.city_lat)return Object.keys(DATA.city_lat);}catch(e){}return ['New Cairo','Cairo','Alexandria','6th of October','Sheikh Zayed','New Capital','North Coast','Ain Sokhna','Red Sea','Mostakbal City','Madinaty','Giza'];}
+function govDistricts(city){try{if(typeof DATA!=='undefined'&&DATA&&DATA.options&&DATA.options[city])return DATA.options[city].districts||[];}catch(e){}return [];}
+function captureGovSingle(){const g=id=>$(id);if(!g('govSingleCity'))return;
+ govSingle={entity:+g('govSingleEntity').value,ref:g('govSingleRef').value,city:g('govSingleCity').value,district:g('govSingleDistrict').value,compound:g('govSingleCompound').value,ptype:g('govSingleType').value,finishing:g('govSingleFinishing').value,payment:g('govSinglePayment').value,years:g('govSingleYears').value,down:g('govSingleDown').value,area:g('govSingleArea').value,beds:g('govSingleBeds').value,baths:g('govSingleBaths').value,asking:g('govSingleAsking').value};}
 function renderGov(){
  const el=$('applyGov'); if(!el) return;
  const _keepBulk=$('govReviewQueue'),_keepAudit=$('govAuditPanel');
  if(!estVals){estVals={};EST_INPUTS.forEach(([k,,,d])=>estVals[k]=d.slice());}
- const cards=ENTITIES.map(e=>`<article class="card"><h3>${esc(L(e.ar,e.en))}</h3><p class="small muted">${esc(isAr()?e.en:e.ar)}</p>
-  <p><b>${L('الأساس:','Basis:')}</b> ${esc(L(e.basisAr,e.basisEn))}</p>
+ const cards=ENTITIES.map((e,ei)=>`<article class="card"><h3>${ei+1}. ${esc(L(e.ar,e.en))}</h3><p class="small muted">${esc(isAr()?e.en:e.ar)}</p>
   <p><b>${L('ماذا تفعل بالمنصة:','What it does with the platform:')}</b> ${esc(L(e.doesAr,e.doesEn))}</p>
-  <p><b>${L('الأدوات:','Tools:')}</b> ${esc(L(e.toolsAr,e.toolsEn))}</p>
+  <p><b>${L('الأدوات العملية:','Practical tools:')}</b> ${esc(L(e.toolsAr,e.toolsEn))}</p>
+  <details><summary>${L('الأساس والبيانات وحالة الاستخدام','Basis, data and use case')}</summary>
+  <p><b>${L('الأساس:','Basis:')}</b> ${esc(L(e.basisAr,e.basisEn))}</p>
   <p><b>${L('البيانات التي تراها:','Data it sees:')}</b> ${esc(L(e.dataAr,e.dataEn))}</p>
-  <p><b>${L('حالة استخدام:','Use case:')}</b> ${esc(L(e.useAr,e.useEn))}</p>
-  <div class="actions"><a class="btn btn-soft" href="#government" data-gov-tool="bulk">${L('افتح التقييم الجماعي','Open bulk valuation')}</a></div></article>`).join('');
- const estRows=EST_INPUTS.map(([k,ar,en,,src])=>`<tr><td>${esc(L(ar,en))} <span class="pill ${src==='capmas'?'info':'warn'}">${src==='capmas'?'CAPMAS 2024':L('افتراض سيناريو','scenario assumption')}</span></td>${[0,1,2].map(i=>`<td><input type="number" step="any" min="0" data-est="${k}" data-i="${i}" value="${estVals[k][i]}" aria-label="${esc(L(ar,en))} ${i}"></td>`).join('')}</tr>`).join('');
+  <p><b>${L('حالة استخدام:','Use case:')}</b> ${esc(L(e.useAr,e.useEn))}</p></details>
+  <div class="actions"><button class="btn-gold" type="button" data-gov-single="${ei}">${L('قيّم عقارًا لهذه الجهة','Value a property for this entity')}</button>
+  <button class="btn-soft" type="button" data-gov-tool="bulk">${L('التقييم الجماعي CSV','Bulk CSV valuation')}</button></div></article>`).join('');
+ const estRows=EST_INPUTS.map(([k,ar,en,,src])=>`<tr><td>${esc(L(ar,en))} <span class="pill ${src==='capmas'?'info':'warn'}">${src==='capmas'?'CAPMAS 2024':L('افتراض سيناريو','scenario assumption')}</span></td>${[0,1,2].map(i=>`<td><input type="number" step="any" min="0" data-est="${k}" data-i="${i}" value="${estVals[k][i]}" aria-label="${esc(L(ar,en))} — ${[L('منخفض','Low'),L('أوسط','Base'),L('مرتفع','High')][i]}"></td>`).join('')}</tr>`).join('');
  el.innerHTML=`
  <div class="kicker">${L('للجهات الحكومية','For government bodies')}</div><h2>${L('مكتب الجهات الحكومية','Government Workbench')}</h2>${draftNote()}
  <p class="muted">${L('منظومة حكومية أولًا لدعم الجهات الأربع المستهدفة في تحدي RE-01. التقييم استرشادي دائمًا وأداة مساعدة للمختصين ولجان التقييم، وليس بديلًا عن التقييم البشري المعتمد. لا تقدير لأي قيمة ضريبية هنا، ولا بيانات حكومية مُدّعاة: كل ما يظهر هو بيانات المنصة المنشورة (906 إعلانات طلب) — لا صفقات منفذة، لا ملفات ضريبية، لا سجلات ملكية. والمواطن يستخدم واجهة استعلام عامة بنفس المحرك، وليس مستفيدًا مستهدفًا.',
  'A government-first system supporting the four RE-01 target bodies. Valuation is always indicative, a support tool for specialists and valuation committees, not a replacement for approved human valuation. No tax value is estimated here and no government data is claimed: everything shown is the platform’s published data (906 asking listings) — no executed transactions, tax files or ownership records. Citizens use a public query interface on the same engine and are not a target beneficiary.')}</p>
+ <div class="panel" id="govWorkspace"><h3>${L('مساحة العمل العملية — ابدأ من هنا','Practical workspace — start here')}</h3>
+ <p class="small muted">${L('ثلاث أدوات عملية بنفس محرك التقييم: عقار واحد بملء الحقول، أو قائمة كاملة بملف CSV، ثم مراجعة النتائج واعتمادها أو تعليمها مع سجل تدقيق.','Three practical tools on the same valuation engine: one property by filling the fields, a full list by CSV file, then reviewing, approving or flagging results with an audit trail.')}</p>
+ <div class="actions"><button class="btn-gold" type="button" id="govGoSingle">${L('1) تقييم عقار واحد','1) Value one property')}</button>
+ <button class="btn-gold" type="button" id="govGoBulk">${L('2) التقييم الجماعي CSV','2) Bulk CSV valuation')}</button>
+ <button class="btn-soft" type="button" id="govGoReview">${L('3) قائمة المراجعة وسجل التدقيق','3) Review queue & audit trail')}</button></div></div>
+ <form class="panel" id="govSingleForm" novalidate style="margin-top:16px"><h3>${L('تقييم عقار واحد — للجهة الحكومية','Single-property valuation — for the government entity')}</h3>
+ <p class="small muted">${L('املأ الحقول كما في قسم التقييم العقاري؛ الحساب بنفس النموذج والتحقق والرفض المسبّب عند غياب البيانات. الأساس أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة، والتقدير استرشادي.','Fill the fields as in the valuation section; computed with the same model, validation and reasoned refusal where data is absent. Basis: advertised asking prices (906 listings), not executed transactions; the estimate is indicative.')}</p>
+ <div class="row"><div><label for="govSingleEntity">${L('الجهة الطالبة','Requesting entity')}</label><select id="govSingleEntity">${ENTITIES.map((e,ei)=>`<option value="${ei}" ${govSingle.entity===ei?'selected':''}>${esc(L(e.ar,e.en))}</option>`).join('')}</select></div>
+ <div><label for="govSingleRef">${L('الرقم المرجعي','Reference ID')}</label><input id="govSingleRef" type="text" value="${esc(govSingle.ref)}"></div></div>
+ <div class="row"><div><label for="govSingleCity">${L('المدينة (12 مدينة مغطاة)','City (12 covered cities)')}</label><select id="govSingleCity">${govCities().map(c=>`<option value="${esc(c)}" ${govSingle.city===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+ <div><label for="govSingleDistrict">${L('الحي','District')}</label><select id="govSingleDistrict"><option value="">${L('غير محدد','Unspecified')}</option>${govDistricts(govSingle.city).map(d=>`<option value="${esc(d)}" ${govSingle.district===d?'selected':''}>${esc(d)}</option>`).join('')}</select></div></div>
+ <div class="row"><div><label for="govSingleCompound">${L('الكمبوند (اختياري)','Compound (optional)')}</label><input id="govSingleCompound" type="text" value="${esc(govSingle.compound)}"></div>
+ <div><label for="govSingleType">${L('نوع العقار','Property type')}</label><select id="govSingleType">${GOV_TYPES.map(([v,ar])=>`<option value="${esc(v)}" ${govSingle.ptype===v?'selected':''}>${esc(L(ar,v))}</option>`).join('')}</select></div></div>
+ <div class="row"><div><label for="govSingleArea">${L('المساحة م² (20–2000)','Area m² (20–2000)')}</label><input id="govSingleArea" type="number" min="20" max="2000" value="${esc(govSingle.area)}"></div>
+ <div><label for="govSingleAsking">${L('السعر المطلوب/المصرّح به (جنيه، اختياري)','Asking/declared price (EGP, optional)')}</label><input id="govSingleAsking" type="number" min="0" value="${esc(govSingle.asking)}"></div></div>
+ <div class="row"><div><label for="govSingleBeds">${L('الغرف','Bedrooms')}</label><input id="govSingleBeds" type="number" min="0" max="20" value="${esc(govSingle.beds)}"></div>
+ <div><label for="govSingleBaths">${L('الحمامات','Bathrooms')}</label><input id="govSingleBaths" type="number" min="0" max="20" value="${esc(govSingle.baths)}"></div></div>
+ <div class="row"><div><label for="govSingleFinishing">${L('التشطيب','Finishing')}</label><select id="govSingleFinishing">${[['Fully Finished','تشطيب كامل'],['Super Lux','سوبر لوكس'],['Semi-Finished','نصف تشطيب'],['Core & Shell','بدون تشطيب']].map(([v,ar])=>`<option value="${esc(v)}" ${govSingle.finishing===v?'selected':''}>${esc(L(ar,v))}</option>`).join('')}</select></div>
+ <div><label for="govSinglePayment">${L('طريقة الدفع','Payment method')}</label><select id="govSinglePayment"><option value="Cash" ${govSingle.payment==='Cash'?'selected':''}>${L('كاش','Cash')}</option><option value="Installment" ${govSingle.payment==='Installment'?'selected':''}>${L('تقسيط','Installment')}</option></select></div></div>
+ <div class="row"><div><label for="govSingleYears">${L('سنوات التقسيط (عند التقسيط)','Installment years (if installment)')}</label><input id="govSingleYears" type="number" min="1" max="30" value="${esc(govSingle.years)}"></div>
+ <div><label for="govSingleDown">${L('نسبة المقدم % (عند التقسيط)','Down payment % (if installment)')}</label><input id="govSingleDown" type="number" min="0" max="100" value="${esc(govSingle.down)}"></div></div>
+ <div class="actions"><button class="btn-gold" type="submit" id="govSingleGo">${L('احسب التقييم','Calculate valuation')}</button>
+ <button class="btn-soft" type="button" id="govSingleExample">${L('مثال عملي','Worked example')}</button>
+ <button class="btn-soft" type="button" id="govSingleClear">${L('مسح الحقول','Clear fields')}</button>
+ <button class="btn-soft" type="button" id="govSingleQueue" disabled>${L('أضف النتيجة إلى قائمة المراجعة','Add result to review queue')}</button></div>
+ <div id="govSingleResult" class="result" aria-live="polite">${L('لم يُحسب تقييم فردي بعد.','No single valuation calculated yet.')}</div></form>
+ <h3 style="margin-top:16px">${L('الجهات الأربع المستهدفة وأدوات كل جهة','The four target entities and each entity’s tools')}</h3>
  <div class="grid2" id="govEntityTabs">${cards}</div>
  <div class="panel" id="govReviewQueue" style="margin-top:16px"><h3>${L('التقييم الجماعي وقائمة المراجعة','Bulk valuation and review queue')}</h3>
  <p class="small muted">${L('ارفع ملف CSV — الأعمدة: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice. المدينة والمساحة إلزاميتان؛ تُقبل الترويسات والقيم العربية. الصفوف غير الصالحة تُرفض بسبب معلن ولا يُختلق لها رقم. أساس النموذج: أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ MAPE عشوائي 30.39% / حجب كمبوندات 36.75%؛ النطاق ±51.28%.',
  'Upload a CSV — columns: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice. City and area are required; Arabic headers/values are accepted. Invalid rows are refused with a stated reason; no number is invented. Model basis: advertised asking prices (906 listings), not executed transactions; MAPE 30.39% random / 36.75% compound holdout; range ±51.28%.')}</p>
  <label for="govOperator">${L('اسم المشغّل (يُسجَّل في سجل التدقيق)','Operator name (recorded in the audit trail)')}</label>
  <input type="text" id="govOperator" placeholder="${L('مثال: مراجع مصلحة الضرائب العقارية','Example: Real Estate Taxation Authority reviewer')}">
+ <p class="small"><b>${L('الخطوات:','Steps:')}</b> ${L('1) نزّل القالب أو شغّل المثال العملي. 2) اختر ملف CSV وسيظهر اسمه. 3) اضغط «قيّم الملف». 4) راجع النتائج: اعتماد أو تعليم بسبب، والصفوف المرفوضة مسبّبة، وكل حدث في سجل التدقيق.','1) Download the template or run the worked example. 2) Choose a CSV file — its name will show. 3) Press “Value file”. 4) Review results: approve or flag with a reason; refused rows carry reasons; every event is in the audit trail.')}</p>
  <label for="govBulkUpload">${L('ملف CSV','CSV file')}</label>
  <div class="actions"><button class="btn-soft" type="button" id="govBulkChoose">${L('اختر ملف CSV','Choose CSV file')}</button>
+ <span id="govBulkFileName" class="small muted">${L('لم يتم اختيار ملف بعد','No file chosen yet')}</span>
  <button class="btn-gold" type="button" id="govBulkRun">${L('قيّم الملف','Value file')}</button>
  <button class="btn-soft" type="button" id="govBulkTemplate">${L('تنزيل قالب CSV','Download CSV template')}</button>
+ <button class="btn-soft" type="button" id="govBulkExample">${L('تشغيل مثال عملي','Run worked example')}</button>
  <input type="file" id="govBulkUpload" accept=".csv,text/csv" style="display:none">
  <button class="btn-soft" type="button" id="govExportCsv">${L('تنزيل النتائج CSV','Download results CSV')}</button>
  <button class="btn-soft" type="button" id="govExportAudit">${L('تنزيل سجل التدقيق JSON','Download audit JSON')}</button></div>
@@ -110,7 +150,7 @@ function renderGov(){
  <div id="govBulkSummary" class="result" aria-live="polite">${L('لم يُشغَّل تقييم جماعي بعد.','No bulk valuation run yet.')}</div>
  <div class="table-scroll"><table><thead><tr><th>${L('المرجع','Ref')}</th><th>${L('المدينة','City')}</th><th>${L('الحي','District')}</th><th>${L('النوع','Type')}</th><th>${L('المساحة م²','Area m²')}</th><th>${L('التقدير (جنيه)','Estimate (EGP)')}</th><th>${L('الأدنى','Low')}</th><th>${L('الأعلى','High')}</th><th>${L('جنيه/م²','EGP/m²')}</th><th>${L('الموثوقية','Reliability')}</th><th>${L('ملاحظات','Notes')}</th><th>${L('الحالة','Status')}</th><th>${L('إجراء','Action')}</th></tr></thead><tbody id="govBulkResults"></tbody></table></div>
  <div id="govFlagBox" style="display:none"><p><b>${L('تعليم الصف','Flag row')} <span id="govFlagRef"></span></b></p>
- <label for="govFlagReason">${L('السبب (إلزامي)','Reason (required)')}</label><input type="text" id="govFlagReason">
+ <label for="govFlagReason">${L('سبب التعليم (إلزامي) — اكتبه ثم اضغط «حفظ التعليم»','Flag reason (required) — type it, then press “Save flag”')}</label><input type="text" id="govFlagReason" placeholder="${L('مثال: السعر أعلى من النطاق — يحتاج مراجعة لجنة','Example: price above range — needs committee review')}">
  <div class="actions"><button class="btn-gold" type="button" id="govFlagSave">${L('حفظ التعليم','Save flag')}</button><button class="btn-soft" type="button" id="govFlagCancel">${L('إلغاء','Cancel')}</button></div></div>
  <h3 style="margin-top:16px">${L('الصفوف المرفوضة','Refused rows')}</h3>
  <div class="table-scroll"><table><thead><tr><th>${L('المرجع','Ref')}</th><th>${L('المدينة','City')}</th><th>${L('المساحة م²','Area m²')}</th><th>${L('سبب الرفض','Refusal reason')}</th></tr></thead><tbody id="govBulkRefused"></tbody></table></div></div>
@@ -135,8 +175,37 @@ function renderGov(){
  const tpl=$('govBulkTemplate');
  if(tpl)tpl.addEventListener('click',()=>{
   const csv='\uFEFFreferenceId,city,district,compound,propertyType,finishingStatus,paymentMethod,installmentYears,downPaymentPercent,areaSqm,bedrooms,bathrooms,askingPrice\nEXAMPLE-001,New Cairo,,,Apartment,Fully Finished,Cash,,,120,3,2,12000000\n';
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='bulk-valuation-template.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);});
- el.querySelectorAll('[data-gov-tool]').forEach(a=>a.addEventListener('click',()=>{const q=$('govReviewQueue');if(q)q.scrollIntoView({behavior:'smooth'});}));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='bulk-valuation-template.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);});
+ el.querySelectorAll('[data-gov-tool]').forEach(a=>a.addEventListener('click',()=>{const q=$('govReviewQueue');if(q){q.scrollIntoView({behavior:'smooth'});const b=$('govBulkChoose');if(b)b.focus({preventScroll:true});}}));
+ const _scrollTo=(id,focusId)=>{const t=$(id);if(t)t.scrollIntoView({behavior:'smooth'});const f=focusId&&$(focusId);if(f)f.focus({preventScroll:true});};
+ const _gs=$('govGoSingle'); if(_gs)_gs.addEventListener('click',()=>_scrollTo('govSingleForm','govSingleEntity'));
+ const _gb=$('govGoBulk'); if(_gb)_gb.addEventListener('click',()=>_scrollTo('govReviewQueue','govBulkChoose'));
+ const _gr=$('govGoReview'); if(_gr)_gr.addEventListener('click',()=>_scrollTo('govReviewQueue','govBulkChoose'));
+ el.querySelectorAll('[data-gov-single]').forEach(b=>b.addEventListener('click',()=>{captureGovSingle();govSingle.entity=+b.dataset.govSingle;renderGov();_scrollTo('govSingleForm','govSingleRef');}));
+ const _city=$('govSingleCity');
+ if(_city)_city.addEventListener('change',()=>{captureGovSingle();govSingle.district='';renderGov();const d=$('govSingleDistrict');if(d)d.focus({preventScroll:true});});
+ const _form=$('govSingleForm');
+ if(_form)_form.addEventListener('submit',e=>{e.preventDefault();captureGovSingle();
+  const out=$('govSingleResult'),queueBtn=$('govSingleQueue');
+  const ent=ENTITIES[govSingle.entity]||ENTITIES[0];
+  const raw={referenceid:String(govSingle.ref||'').trim(),city:govSingle.city,district:govSingle.district,compound:String(govSingle.compound||'').trim(),propertytype:govSingle.ptype,finishingstatus:govSingle.finishing,paymentmethod:govSingle.payment,installmentyears:String(govSingle.years),downpaymentpercent:String(govSingle.down),areasqm:String(govSingle.area),bedrooms:String(govSingle.beds),bathrooms:String(govSingle.baths),askingprice:String(govSingle.asking)};
+  if(!window.DCGovBulk){out.textContent=L('محرك التقييم لم يُحمّل بعد — انتظر لحظة ثم أعد المحاولة.','Valuation engine not loaded yet — wait a moment and retry.');return;}
+  const r=window.DCGovBulk.valueSingle(raw,L(ent.ar,ent.en));
+  govSingleLast=r.ok?r:null; if(queueBtn)queueBtn.disabled=!r.ok;
+  if(!r.ok){out.innerHTML=`<span class="pill warn">${L('رفض مسبّب — لا رقم','Reasoned refusal — no number')}</span> ${esc(r.reason)}`;return;}
+  const rel=r.reliability&&r.reliability.thin?L('عينة رقيقة','Thin sample')+' (n='+(r.reliability.n||0)+')':L('عينة كافية','Adequate sample')+' (n='+((r.reliability&&r.reliability.n)||0)+')';
+  out.innerHTML=`<b>${L('التقدير الاسترشادي','Indicative estimate')}: <span class="big">${fmt(r.estimate)} ${L('جنيه','EGP')}</span></b> — ${esc(L(ent.ar,ent.en))} · ${esc(r.ref)}<br>
+  ${L('النطاق','Range')}: ${fmt(r.low)} – ${fmt(r.high)} ${L('جنيه','EGP')} · ${fmt(r.ppsqm)} ${L('جنيه/م²','EGP/m²')} · ${L('الموثوقية','Reliability')}: ${esc(rel)}<br>
+  ${r.askingDev!==null&&r.askingDev!==undefined?L('انحراف السعر المطلوب/المصرّح به عن التقدير','Asking/declared price deviation from estimate')+': '+(r.askingDev>=0?'+':'')+r.askingDev.toFixed(1)+'%<br>':''}
+  ${r.notes&&r.notes.length?'<span class="small muted">'+esc(r.notes.map(n=>typeof n==='object'?(isAr()?n.ar:n.en):n).join(' '))+'</span><br>':''}
+  <span class="small muted">${L('أساس أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة. أضفه إلى قائمة المراجعة للاعتماد أو التعليم مع سجل تدقيق.','Asking-price basis (906 listings), not executed transactions; subject to human/committee review. Add it to the review queue to approve or flag it with an audit trail.')}</span>`;});
+ const _exBtn=$('govSingleExample');
+ if(_exBtn)_exBtn.addEventListener('click',()=>{govSingle={entity:govSingle.entity,ref:'GOV-EXAMPLE',city:'New Cairo',district:'',compound:'',ptype:'Apartment',finishing:'Fully Finished',payment:'Cash',years:5,down:20,area:120,beds:3,baths:2,asking:12000000};renderGov();const f=$('govSingleForm');if(f)f.requestSubmit();});
+ const _clr=$('govSingleClear');
+ if(_clr)_clr.addEventListener('click',()=>{govSingle={entity:govSingle.entity,ref:'',city:'New Cairo',district:'',compound:'',ptype:'Apartment',finishing:'Fully Finished',payment:'Cash',years:'',down:'',area:'',beds:'',baths:'',asking:''};govSingleLast=null;renderGov();const r=$('govSingleRef');if(r)r.focus({preventScroll:true});});
+ const _qb=$('govSingleQueue');
+ if(_qb)_qb.addEventListener('click',()=>{if(!govSingleLast||!window.DCGovBulk)return;const ent=ENTITIES[govSingle.entity]||ENTITIES[0];
+  if(window.DCGovBulk.addSingleToQueue(govSingleLast,L(ent.ar,ent.en))){_qb.disabled=true;const out=$('govSingleResult');if(out)out.innerHTML+=`<br><span class="pill good">${L('أُضيفت النتيجة إلى قائمة المراجعة بالأسفل — اعتماد أو تعليم من هناك.','Result added to the review queue below — approve or flag it there.')}</span>`;_scrollTo('govReviewQueue','govBulkChoose');}});
  el.querySelectorAll('[data-est]').forEach(inp=>inp.addEventListener('input',()=>{estVals[inp.dataset.est][+inp.dataset.i]=parseFloat(inp.value);renderEst();}));
  const rs=$('estReset'); if(rs)rs.addEventListener('click',()=>{estVals=null;renderGov();});
  renderEst();
@@ -145,7 +214,9 @@ function renderEst(){
  const out=$('estOut'); if(!out||!estVals)return;
  const r=estCompute(estVals);
  const row=(ar,en,f)=>`<tr><td>${L(ar,en)}</td><td>${f(r[0])}</td><td>${f(r[1])}</td><td>${f(r[2])}</td><td><b>${f(r[0])} – ${f(r[2])}</b></td></tr>`;
- out.innerHTML=`<div class="table-scroll"><table><thead><tr><th>${L('المخرج','Output')}</th><th>${L('منخفض','Low')}</th><th>${L('أوسط (داخل النطاق)','Base (inside range)')}</th><th>${L('مرتفع','High')}</th><th>${L('النطاق القابل للاستشهاد','Citable range')}</th></tr></thead><tbody>
+ const _bad=[0,1,2].some(i=>!(Number(estVals.tm[i])>=0)||!(Number(estVals.ta[i])>=0)||Number(estVals.ta[i])>Number(estVals.tm[i]));
+ out.innerHTML=(_bad?`<p><span class="pill warn">${L('تنبيه: زمن بمساعدة المنظومة أكبر من الزمن اليدوي أو قيمة سالبة — عولجت القيم المستحيلة بحيث لا يظهر توفير سالب؛ راجع المدخلات.','Warning: assisted time exceeds manual time or a value is negative — impossible values were clamped so no negative saving is shown; check the inputs.')}</span></p>`:'')
+ +`<div class="table-scroll"><table><thead><tr><th>${L('المخرج','Output')}</th><th>${L('منخفض','Low')}</th><th>${L('أوسط (داخل النطاق)','Base (inside range)')}</th><th>${L('مرتفع','High')}</th><th>${L('النطاق القابل للاستشهاد','Citable range')}</th></tr></thead><tbody>
  ${row('طلبات معالَجة (طلب/سنة)','Processed requests (/year)',x=>fmt(x.processed))}
  ${row('وقت موفر (ساعة/سنة)','Time saved (hours/year)',x=>fmt(x.hours))}
  ${row('وقت موفر (سنة عمل/سنة)','Time saved (staff-years/year)',x=>fmt2(x.years))}
@@ -289,10 +360,20 @@ function rentWhy(R,sel){
  <p class="small muted">${L('المساهمات تقريبية، محسوبة بتغيير عامل واحد في كل مرة بين شريحتين حقيقيتين من عائلة المصدر نفسها، ولا تجمع بدقة إلى الرقم لأن العوامل تتفاعل معًا. ليست هذه قيم SHAP؛ ولا يوجد نموذج إيجار مدرّب تُحسب منه قيم SHAP.',
  'Contributions are approximate, computed by changing one factor at a time between two real segments from the same source family, and do not sum exactly to the figure because factors interact. These are not SHAP values; there is no trained rent model from which SHAP values could be computed.')}</p>
  <div class="table-scroll"><table><thead><tr><th>${L('العامل','Factor')}</th><th>${L('الشريحة البديلة الحقيقية','Real alternative segment')}</th><th>${L('الأثر','Effect')}</th></tr></thead><tbody>
- ${measured.map(i=>`<tr><td>${esc(i.ar)}</td><td>${esc(i.alt.location)} — ${fmt(i.alt.median)} ${L('جنيه/شهر','EGP/month')}</td><td>${i.diff>=0?'+':''}${fmt(i.diff)} (${i.pct>=0?'+':''}${i.pct.toFixed(1)}%)</td></tr>`).join('')}
+ ${measured.map(i=>`<tr><td>${esc(i.ar)}</td><td>${esc(rentPlaceLabel(i.alt.location))} — ${fmt(i.alt.median)} ${L('جنيه/شهر','EGP/month')}</td><td>${i.diff>=0?'+':''}${fmt(i.diff)} (${i.pct>=0?'+':''}${i.pct.toFixed(1)}%)</td></tr>`).join('')}
  ${unmeasured.map(i=>`<tr><td>${esc(i.ar)}</td><td colspan="2">${L('لم يُقاس — لا يوجد زوج شرائح في البيانات يفرّق هذا العامل وحده.','Not quantified — no pair of segments in the data isolates this factor alone.')}</td></tr>`).join('')}
  </tbody></table></div>`;
 }
+const RENT_GOV_AR={Cairo:'القاهرة',Giza:'الجيزة',Alexandria:'الإسكندرية','South Sinai':'جنوب سيناء',Dakahlia:'الدقهلية',Gharbia:'الغربية','Red Sea':'البحر الأحمر',Matrouh:'مطروح',Sharqia:'الشرقية',Asyut:'أسيوط',Qalyubia:'القليوبية','Kafr El Sheikh':'كفر الشيخ',Monufia:'المنوفية',Beheira:'البحيرة','Port Said':'بورسعيد',Suez:'السويس',Ismailia:'الإسماعيلية',Damietta:'دمياط','Beni Suef':'بني سويف',Faiyum:'الفيوم',Minya:'المنيا',Sohag:'سوهاج',Qena:'قنا',Aswan:'أسوان',Luxor:'الأقصر','North Sinai':'شمال سيناء','New Valley':'الوادي الجديد'};
+function rentPlaceLabel(v){if(!isAr()||!v)return v;let s=String(v);
+ const pairs=[['New Cairo - city centre','القاهرة الجديدة — وسط المدينة'],['New Cairo - outside centre','القاهرة الجديدة — خارج الوسط'],['New Cairo - Investors Area','القاهرة الجديدة — منطقة المستثمرين'],['Fifth Settlement','التجمع الخامس'],['city centre','وسط المدينة'],['outside centre','خارج الوسط'],['Investors Area','منطقة المستثمرين'],['compound','كمبوند'],['Governorate (overall)','المحافظة (إجمالي)'],['portal guide','دليل بوابة'],['portal listings guide, Maadi/Zamalek-heavy','دليل إعلانات بوابة، أغلبه المعادي/الزمالك'],['Nile view','إطلالة نيلية'],['All governorates outside Greater Cairo and Alexandria','كل المحافظات خارج القاهرة الكبرى والإسكندرية'],['Egypt - governorates and new cities (Sakan Lakol Al-Masriyeen 9 rental programme)','مصر — المحافظات والمدن الجديدة (برنامج سكن لكل المصريين 9)'],['Egypt nationwide','مصر كلها'],['6th of October and New Cairo','6 أكتوبر والقاهرة الجديدة']];
+ pairs.forEach(([en,ar])=>{s=s.split(en).join(ar);});
+ try{if(typeof DATA!=='undefined'&&DATA&&DATA.city_ar)Object.entries(DATA.city_ar).sort((a,b)=>b[0].length-a[0].length).forEach(([en,ar])=>{s=s.split(en).join(ar);});}catch(e){}
+ Object.entries(RENT_GOV_AR).sort((a,b)=>b[0].length-a[0].length).forEach(([en,ar])=>{s=s.split(en).join(ar);});
+ const districts={Maadi:'المعادي',Zamalek:'الزمالك',Heliopolis:'مصر الجديدة','Nasr City':'مدينة نصر',Shorouk:'الشروق','Badr City':'مدينة بدر','15 May City':'مدينة 15 مايو','Ain Shams':'عين شمس',Amiriya:'الأميرية',Helwan:'حلوان',Manial:'المنيل',Marg:'المرج',Matareya:'المطرية',Mokattam:'المقطم',Nozha:'النزهة','Rod El Farag':'روض الفرج',Sahel:'الساحل','Salam City':'مدينة السلام','Sayeda Zeinab':'السيدة زينب',Shubra:'شبرا','Zahraa Maadi':'زهراء المعادي',Zeitoun:'الزيتون','Downtown Cairo':'وسط القاهرة','Hadayek El Qobba':'حدائق القبة',Hurghada:'الغردقة',Mansoura:'المنصورة',Tanta:'طنطا','Sharm El Sheikh':'شرم الشيخ',Mohandessin:'المهندسين'};
+ Object.entries(districts).sort((a,b)=>b[0].length-a[0].length).forEach(([en,ar])=>{s=s.split(en).join(ar);});
+ return s;}
+function rentFieldLabel(v){const m={not_stated:L('غير مذكور في المصدر','not stated'),furnished:L('مفروش','furnished'),unfurnished:L('غير مفروش','unfurnished'),furnished_vs_unfurnished:L('مفروش مقابل غير مفروش','furnished vs unfurnished'),under_150_m2:L('أقل من 150 م²','under 150 m²'),'150_249_m2':L('150–249 م²','150–249 m²'),'250_m2_plus':L('250 م² فأكثر','250 m²+'),'75_100_m2':L('75–100 م²','75–100 m²'),by_area_band:L('حسب فئة المساحة','by area band'),by_rooms:L('حسب الغرف','by rooms'),'4_plus':L('4 فأكثر','4+'),'1-2':L('1–2','1–2'),studio:L('استوديو','studio')};return m[v]||v;}
 function renderRentSection(){
  const el=$('applyRent'); if(!el)return;
  const segs=rentSegments();
@@ -304,12 +385,12 @@ function renderRentSection(){
  if(!locs.includes(rentSel.loc))rentSel.loc=locs.includes('New Cairo - city centre')?'New Cairo - city centre':locs[0];
  const opt=(v,cur,label)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(label||v)}</option>`;
  el.innerHTML=`<div class="kicker">${L('الإيجار بذات الأهمية','Rent as an equal section')}</div><h2>${L('الإيجار الشهري','Monthly Rent')}</h2>${draftNote()}
- <p class="muted">${L('كل أرقام الإيجار هنا استرشادية، من بيانات إيجار فقط، ولا تُشتق أبدًا من سعر البيع. لا يوجد نموذج إيجار مدرّب. الرقم هو الرقم الوسطي لشريحة واحدة مطابقة (وسيط أو متوسط أو قيمة معتادة كما يصفه مصدره)، وصفوف المستوى ب الاستشهادية تُنتج أرقامًا موسومة بدرجتها ومصدرها وفترتها.',
- 'Every rent figure here is indicative, from rent data only, and is never derived from a sale price. There is no trained rent model. The figure is the central figure of one matching segment (median, average or typical, as its source describes it); Tier B citation-grade rows produce figures labelled by tier, source and period.')}</p>
+ <p class="muted">${L('كل أرقام الإيجار هنا استرشادية، من بيانات إيجار فقط، ولا تُشتق أبدًا من سعر البيع. تنبيه: قسم التقييم فيه أيضًا اختصار سريع لشريحة إيجار؛ البابان من بيانات الإيجار نفسها لكن بشرائح مختلفة (مثلًا وسيط القاهرة الجديدة 24,000 هناك مقابل متوسط وسط المدينة 3 غرف 28,500 هنا)، فتختلف الأرقام بحسب الشريحة والمصدر والمقياس — وكل رقم موسوم. لا يوجد نموذج إيجار مدرّب. الرقم هو الرقم الوسطي لشريحة واحدة مطابقة (وسيط أو متوسط أو قيمة معتادة كما يصفه مصدره)، وصفوف المستوى ب الاستشهادية تُنتج أرقامًا موسومة بدرجتها ومصدرها وفترتها.',
+ 'Every rent figure here is indicative, from rent data only, and is never derived from a sale price. Note: the valuation section also has a quick rent-slice shortcut; both doors use the same rent data but different segment slices (e.g. New Cairo median 24,000 there vs centre 3-room average 28,500 here), so figures differ by segment, source and measure — each is labelled. There is no trained rent model. The figure is the central figure of one matching segment (median, average or typical, as its source describes it); Tier B citation-grade rows produce figures labelled by tier, source and period.')}</p>
  <form class="panel" id="applyRentForm" novalidate><h3>${L('مقدّر الإيجار الشهري','Monthly Rent Estimator')}</h3>
- <div class="row"><div><label for="rentGov">${L('المحافظة','Governorate')}</label><select id="rentGov">${govs.map(g=>opt(g,rentSel.gov)).join('')}</select></div>
- <div><label for="rentCity">${L('المدينة','City')}</label><select id="rentCity">${cities.map(c=>opt(c,rentSel.city)).join('')}</select></div></div>
- <div class="row"><div><label for="rentLoc2">${L('الموقع / الشريحة','Location / segment')}</label><select id="rentLoc2">${locs.map(x=>opt(x,rentSel.loc)).join('')}</select></div>
+ <div class="row"><div><label for="rentGov">${L('المحافظة','Governorate')}</label><select id="rentGov">${govs.map(g=>opt(g,rentSel.gov,rentPlaceLabel(g))).join('')}</select></div>
+ <div><label for="rentCity">${L('المدينة','City')}</label><select id="rentCity">${cities.map(c=>opt(c,rentSel.city,rentPlaceLabel(c))).join('')}</select></div></div>
+ <div class="row"><div><label for="rentLoc2">${L('الموقع / الشريحة','Location / segment')}</label><select id="rentLoc2">${locs.map(x=>opt(x,rentSel.loc,rentPlaceLabel(x))).join('')}</select></div>
  <div><label for="rentType">${L('نوع العقار','Property type')}</label><select id="rentType">
  ${opt('Apartment',rentSel.ptype,L('شقة','Apartment'))}${opt('Villa',rentSel.ptype,L('فيلا','Villa'))}${opt('Studio',rentSel.ptype,L('استوديو','Studio'))}${opt('Duplex',rentSel.ptype,L('دوبلكس','Duplex'))}</select></div></div>
  <div class="row"><div><label for="rentRooms2">${L('الغرف','Bedrooms')}</label><select id="rentRooms2">
@@ -331,7 +412,7 @@ function renderRentSection(){
 function showRent(keep){
  const out=$('applyRentResult'),why=$('applyRentWhy'); if(!out)return;
  const sel=rentSel;
- if(!(sel.area>0&&sel.area<=2000)){out.textContent=L('أدخل مساحة صالحة أكبر من صفر وحتى 2000 م²؛ لم يُحسب أي إيجار.','Enter a valid area above 0 and up to 2000 m²; no rent was calculated.');why.innerHTML='';return;}
+ if(!(sel.area>0&&sel.area<=2000)){rentLast=null;out.textContent=L('أدخل مساحة صالحة أكبر من صفر وحتى 2000 م²؛ لم يُحسب أي إيجار.','Enter a valid area above 0 and up to 2000 m²; no rent was calculated.');why.innerHTML='';return;}
  if(sel.ptype!=='Apartment'){out.innerHTML=`<b>${L('لا بيانات كافية — لا رقم','Not enough data — no figure')}</b><br>${L('كل شرائح الإيجار الـ107 شقق؛ لا رقم مستعار من نوع آخر.','All 107 rent segments are apartments; no figure is borrowed from another type.')}`;why.innerHTML='';rentLast=null;return;}
  const {level,row}=rentEstimate(sel);
  if(!row){
@@ -339,7 +420,7 @@ function showRent(keep){
   const z=zones.map((x,i)=>Object.assign({},x,{_gov:RENT_ZONE_GOV[i]})).find(x=>x._gov===sel.gov);
   out.innerHTML=`<b>${L('لا بيانات كافية — لا رقم','Not enough data — no figure')}</b>`+(z?`<br>${L('مؤشر منطقة (منفصل — ليس رقم الشريحة)','Zone indicator (separate — not the segment figure)')}: ${esc(isAr()?z.ar:z.en)} — ${z.per?fmt(z.per*sel.area)+' '+L('جنيه شهريًا','EGP/month')+' ('+z.per+' '+L('جنيه/م²','EGP/m²')+' × '+sel.area+' م²)':fmt(z.low)+' – '+fmt(z.high)+' '+L('جنيه شهريًا','EGP/month')+(z.mid?' ('+L('وسطي','mid')+' '+fmt(z.mid)+')':'')}. ${L('المصدر','Source')}: ${esc(z.src||'')}؛ ${L('الفترة','Period')}: ${esc(z.period||'')}.`:'');
   why.innerHTML='';rentLast=null;return;}
- rentLast={level,row};
+ rentLast={level,row,sel:Object.assign({},sel)};
  const centralKind={median:L('وسيط كما ورد في المصدر','median as stated by the source'),average:L('متوسط كما ورد في المصدر — ليس وسيطًا','average as stated by the source — not a median'),typical:L('قيمة معتادة كما وردت في المصدر','typical value as stated by the source'),unstated:L('قيمة وسطية كما وردت في المصدر — المقياس غير مذكور','central figure as stated — measure not stated')}[row._central||'unstated'];
  let main;
  if(row.median!=null)main=`<span class="big">${fmt(row.median)} ${L('جنيه/شهر','EGP/month')}</span> (${centralKind})<br>${L('السنوي حسابًا','Annualised')}: ${fmt(row.median*12)} ${L('جنيه/سنة (×12، حساب صرف لا رقم مصدر)','EGP/year (×12, arithmetic only)')}`;
@@ -351,7 +432,7 @@ function showRent(keep){
  const perTxt=row.per_m2?`<br>${L('فحص مستقل بسعر المتر (لا يحل محل الرقم الوسطي)','Separate per-m² cross-check (never replaces the central figure)')}: ${row.per_m2} ${L('جنيه/م²','EGP/m²')}${row.median?'؛ '+L('المساحة الضمنية في المصدر نحو','implied source area ≈')+' '+fmt(Math.round(row.median/row.per_m2))+' م²':''}.`:'';
  const furnWarn=(sel.furn!=='any'&&row.furnished!==sel.furn)?`<br><span class="pill warn">${L('التأثيث غير منعكس في هذا الرقم','Furnishing is not reflected in this figure')}</span>`:'';
  out.innerHTML=`<b>${L('إيجار شهري استرشادي','Indicative monthly rent')}</b> — ${level} · ${row._tier==='A'?L('شريحة مرجعية (المستوى أ)','Benchmark segment (Tier A)'):L('شريحة استشهادية (المستوى ب)','Citation-grade segment (Tier B)')}<br>${main}${rangeTxt}${perTxt}${furnWarn}
- <br>${L('الموقع','Location')}: ${esc(row.location)}؛ ${L('الغرف','Bedrooms')}: ${esc(row.rooms)}؛ ${L('التأثيث في المصدر','Furnishing in source')}: ${esc(row.furnished)}؛ ${L('فئة المساحة','Area band')}: ${esc(row.area_band)}.
+ <br>${L('الموقع','Location')}: ${esc(rentPlaceLabel(row.location))}؛ ${L('الغرف','Bedrooms')}: ${esc(rentFieldLabel(row.rooms))}؛ ${L('التأثيث في المصدر','Furnishing in source')}: ${esc(rentFieldLabel(row.furnished))}؛ ${L('فئة المساحة','Area band')}: ${esc(rentFieldLabel(row.area_band))}.
  <br>${L('المصدر','Source')}: ${esc(row.source||L('غير معروف','unknown'))}؛ ${L('الفترة','Period')}: ${esc(row.period||L('غير معروف','unknown'))}؛ ${L('العينة','Sample')}: ${esc(row.n||L('غير مذكورة','not stated'))}؛ ${L('الثقة','Confidence')}: ${esc(row.confidence||'')}.
  <br><span class="small muted">${L('إيجار معروض استرشادي من بيانات إيجار فقط؛ لا يُشتق من سعر البيع ولا يُدمج مع مصادر أخرى.','Indicative asking rent from rent data only; never derived from a sale price and never merged with other sources.')}</span>`;
  why.innerHTML=rentWhy(row,sel);
@@ -533,12 +614,14 @@ function watchPrint(){
   let extra=fraChecklistHTML();
   try{const x=expansionCompute(v.cityEn,v.district,v.ptype,v.compound);
    if(x)extra+=`<p>${L('المماثلات','Comparables')}: ${L('المستوى','level')} ${x.level} · ${L('تجمع الأدلة','evidence pool')} n=${x.poolN} · ${L('الثقة','confidence')} ${esc(x.confidence)}${x.donors.length?' · '+L('أحياء مانحة','donor districts')+': '+esc(x.donors.map(d=>d.district).join(', ')):''}</p>`;}catch(e){}
-  if(rentLast&&rentLast.row)extra+=`<p>${L('الإيجار الشهري الاسترشادي','Indicative monthly rent')}: ${rentLast.row.median!=null?fmt(rentLast.row.median)+' '+L('جنيه/شهر','EGP/month'):fmt(rentLast.row.low)+' – '+fmt(rentLast.row.high)} — ${esc(rentLast.row.source||'')} (${esc(rentLast.row.period||'')})</p>`;
+  if(rentLast&&rentLast.row&&rentLast.sel&&v.cityEn&&rentLast.sel.city===v.cityEn)extra+=`<p>${L('الإيجار الشهري الاسترشادي','Indicative monthly rent')} (${esc(rentLast.row.location)} — ${esc(rentLast.sel.rooms)} ${L('غرف','bedrooms')}, ${esc(rentLast.sel.area)} م²): ${rentLast.row.median!=null?fmt(rentLast.row.median)+' '+L('جنيه/شهر','EGP/month'):fmt(rentLast.row.low)+' – '+fmt(rentLast.row.high)} — ${esc(rentLast.row.source||'')} (${esc(rentLast.row.period||'')})</p>`;
   div.innerHTML=extra;pr.appendChild(div);
  });
  printObs.observe(pr,{childList:true});
 }
 function renderAllApply(){
+ captureGovSingle();
+ try{if($('rentGov'))rentSel={gov:$('rentGov').value,city:$('rentCity').value,loc:$('rentLoc2').value,ptype:$('rentType').value,rooms:$('rentRooms2').value,area:parseFloat($('rentArea2').value),furn:$('rentFurn2').value};}catch(e){}
  renderGov();renderStandards();renderRentSection();renderTypes();renderHomog();
  renderExpansion();renderFraCheck();renderMethodAdditions();
  const ma=$('applyMethodAdd'); if(ma)fillMethodAdd(ma);
@@ -551,6 +634,6 @@ document.addEventListener('submit',e=>{
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{renderAllApply();loadHomog();});
 else{renderAllApply();loadHomog();}
 let dataTries=0;const dataWait=setInterval(()=>{dataTries++;
- if(typeof DATA!=='undefined'&&DATA){clearInterval(dataWait);renderRentSection();renderTypes();}
+ if(typeof DATA!=='undefined'&&DATA){clearInterval(dataWait);captureGovSingle();renderGov();renderRentSection();renderTypes();}
  if(dataTries>100)clearInterval(dataWait);},200);
 })();

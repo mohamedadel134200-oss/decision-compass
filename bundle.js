@@ -523,7 +523,7 @@ document.addEventListener('DOMContentLoaded',init);
 /* __DC_G4_GROUP4_STATE_VALIDATION_BUNDLE__ */
 /* GROUP 4 — state/validation fixes (dc-fix-f), bundle layer. */
 document.addEventListener('dc:clearAB',()=>{try{savedA=null;savedB=null;persistSaved();renderCompare();}catch(e){}});
-function dcG4Version(){try{const s=document.querySelector('script[src*="bundle.js"]');const m=s&&s.src.match(/[?&]v=([^&]+)/);if(m)return decodeURIComponent(m[1]);}catch(e){}return '20261211r';}
+function dcG4Version(){try{const s=document.querySelector('script[src*="bundle.js"]');const m=s&&s.src.match(/[?&]v=([^&]+)/);if(m)return decodeURIComponent(m[1]);}catch(e){}return 'dev';}
 function dcG4ABSummary(){const L=PRINT_I18N[document.documentElement.lang]||PRINT_I18N.ar;const lang=document.documentElement.lang||'ar';const sep=lang==='ar'?'؛ ': '; ';const labA=lang==='ar'?'أ':'A',labB=lang==='ar'?'ب':'B';const f=x=>{if(!x)return null;const cn=(typeof cityNameLocalized==='function'&&x.cityEn)?cityNameLocalized(x.cityEn):(lang==='ar'?x.city:(x.cityEn||x.city));return cn+' — '+fmtB(x.area)+' '+L.sqm+': '+fmtB(x.estimate)+' '+L.egp;};const a=savedA?f(savedA):null,b=savedB?f(savedB):null;if(a&&b)return labA+': '+a+sep+labB+': '+b;if(a||b)return (a||b)+' ('+L.oneSaved+')';return L.noAB;}
 document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{try{window.__dcG4RefreshAccount&&window.__dcG4RefreshAccount();}catch(e){}},700);});
 

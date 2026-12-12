@@ -10,9 +10,9 @@
 2. **مساعد ذكي للتيسيرات الضريبية** — خدمة الممولين والمستثمرين وتمكينهم من الاستفادة بحزم التيسيرات الضريبية
 3. **بوصلة القرار** — تقارير وتحليلات اقتصادية ومالية لدعم صانعي السياسات
 
-## أقسام المنصة الاثنا عشر
+## أقسام المنصة الخمسة عشر
 
-الرئيسية، التقييم العقاري الذكي، مساعد ذكي للتيسيرات الضريبية، بوصلة القرار، المختبر الإبداعي، الطروحات والإسكان، مكتب الإجراءات، حزمة المستثمر، حماية الأراضي، التغطية والأصول، المنهجية والمصادر، حسابي.
+الرئيسية، مكتب الجهات الحكومية، التقييم العقاري الذكي، الإيجار الشهري المستقل، مساعد ذكي للتيسيرات الضريبية، بوصلة القرار، المختبر الإبداعي، الطروحات والإسكان، مكتب الإجراءات، حزمة المستثمر، حماية الأراضي، التغطية والأصول، المعايير المهنية، المنهجية والمصادر، حسابي. إضافة إلى صفحتين مرتبطتين: اختبار القيمة المعروفة وتوثيق واجهات برمجة التطبيقات.
 
 ## المعمارية
 
@@ -70,13 +70,19 @@ python3 -m http.server 8000
 
 | الملف | الوصف |
 |---|---|
-| `index.html` | هيكل المنصة وأقسامها الاثنا عشر |
+| `index.html` | هيكل المنصة وأقسامها الخمسة عشر |
 | `app.js` | منطق التقييم والضرائب والمؤشرات والترجمة لثماني لغات ولوحة تفسير التقييم |
 | `bundle.js` | منطق الطبقة المميزة: مؤشر الثقة، الخريطة الحرارية، التقرير القابل للطباعة، عرض التنبيهات، الإيجار المقسم، والمساعد الضريبي الموثق |
 | `data.json` | تجميعات الإعلانات والمؤشرات والتغطية الجغرافية وبيانات النقل والإيجار، ويضم كائن `bundle` الذي تعرضه `bundle.js` (التنبيهات، نقاط ومراكز الخدمات، الخريطة الحرارية، شرائح الإيجار، حالات الإجراءات) — بيانات التنبيهات نفسها في `data.json` لا في `bundle.js` |
 | `kb.js` | قاعدة المعرفة الضريبية الموثقة (20 مدخلًا) التي يعمل عليها المساعد الضريبي داخل المتصفح |
 | `model.json` | النموذج المدمج (أشجار HistGradientBoosting) وقياسات خطئه |
 | `logo.jpg` | الشعار الرسمي للمنصة |
+| `apply.js` | طبقة الحزم: مكتب الجهات الحكومية (تقييم فردي وجماعي)، الإيجار المستقل، المعايير المهنية FRA 191، مؤشر التجانس وتوسيع المماثلات، الأنواع الستة عشر |
+| `gov-bulk.js` | محرك التقييم الجماعي CSV وقائمة المراجعة وسجل التدقيق (نفس منطق النموذج) |
+| `known-value-test.html` | صفحة اختبار القيمة المعروفة (نموذج أولي للمرحلة الثانية) |
+| `api-docs.html` | توثيق واجهات برمجة التطبيقات (نموذج أولي للمرحلة الثانية، لا شيء منشور) |
+| `homogeneity-index.json` | مؤشر تجانس 176 منطقة |
+| `poi_services.json` | خدمات قريبة (5,450 مكانًا) لعرض القرب فقط |
 
 ## الفريق والسياق
 
@@ -115,9 +121,9 @@ A national real-estate and investment intelligence platform serving three connec
 2. **Smart Tax-Facilitation Assistant** — serving taxpayers and investors and enabling them to benefit from tax-facilitation packages
 3. **Decision Compass** — economic and financial reports and analytics supporting policymakers
 
-## The twelve sections
+## The fifteen sections
 
-Home, Smart Real-Estate Valuation, Smart Tax-Facilitation Assistant, Decision Compass, Creative Lab, Offerings & Housing, Procedures Office, Investor Pack, Land Protection, Coverage & Assets, Methodology & Sources, My Account.
+Home, Government Workbench, Smart Real-Estate Valuation, Independent Monthly Rent, Smart Tax-Facilitation Assistant, Decision Compass, Creative Lab, Offerings & Housing, Procedures Office, Investor Pack, Land Protection, Coverage & Assets, Professional Standards, Methodology & Sources, My Account. Plus two linked pages: the known-value test and the API documentation.
 
 ## Architecture
 
@@ -175,13 +181,19 @@ Then open `http://127.0.0.1:8000/index.html`.
 
 | File | Description |
 |---|---|
-| `index.html` | Platform structure and its twelve sections |
+| `index.html` | Platform structure and its fifteen sections |
 | `app.js` | Valuation, tax and indicator logic, eight-language i18n, and the valuation explanation panel |
 | `bundle.js` | Distinctive-layer logic: confidence indicator, heatmap, printable report, alerts rendering, segmented rent, and the documented tax assistant |
 | `data.json` | Listing aggregates, indicators, geographic coverage, transport and rent data, plus the `bundle` object that `bundle.js` renders (alerts, service points and centres, heatmap, rent segments, procedure cases) — the alerts data itself lives in `data.json`, not in `bundle.js` |
 | `kb.js` | Documented tax knowledge base (20 entries) behind the in-browser tax assistant |
 | `model.json` | The compact model (HistGradientBoosting trees) and its error measurements |
 | `logo.jpg` | The platform's official logo |
+| `apply.js` | Bundle layer: Government Workbench (single + bulk valuation), independent rent, FRA 191 Professional Standards, homogeneity index and comparables expansion, sixteen property types |
+| `gov-bulk.js` | Bulk CSV valuation engine, review queue and audit trail (same model logic) |
+| `known-value-test.html` | Known-value test page (Phase 2 prototype) |
+| `api-docs.html` | API documentation (Phase 2 prototype, nothing published) |
+| `homogeneity-index.json` | Homogeneity index for 176 areas |
+| `poi_services.json` | Nearby services (5,450 places), proximity display only |
 
 ## Team and context
 
@@ -210,13 +222,13 @@ The project is prepared for the IMPACT Hackathon for AI in public finance, run b
 ## Worked example and rent segments (verified)
 
 - Worked example: New Cairo apartment, 120 m², asking EGP 12,000,000 → estimate **EGP 5,686,502** (range 2,770,464–8,602,540; EGP 47,388/m²). Asking-price basis, not executed transactions.
-- Rent segments: only `indicative_unfurnished_benchmark` rows are shown as indicative rent. `citation_only_*` rows are citation-only and never enter the displayed rent figure; programme/context/do-not-use rows are excluded. Segment fields: location, rooms (`studio`, `1`, `2`, `3`, `4_plus`, `1-2`, `by_rooms`, `not_stated`), area band (`under_150_m2`, `150_249_m2`, `250_m2_plus`, `75_100_m2`, `by_area_band`, `not_stated`), furnished (`furnished`, `unfurnished`, `furnished_vs_unfurnished`, `not_stated`), with source/period/confidence labelled. Rent is never derived from sale price.
-- Basis note: aggregates cover 910 listing rows; the model was trained on 906 cleaned listings (4-row difference documented in `data.json` `basis_note`).
+- Rent segments: 92 of 107 segments are eligible and produce indicative figures labelled by tier (benchmark Tier A / citation-grade Tier B), source and period; 15 rows are always excluded and never shown as figures. Segment fields: location, rooms (`studio`, `1`, `2`, `3`, `4_plus`, `1-2`, `by_rooms`, `not_stated`), area band (`under_150_m2`, `150_249_m2`, `250_m2_plus`, `75_100_m2`, `by_area_band`, `not_stated`), furnished (`furnished`, `unfurnished`, `furnished_vs_unfurnished`, `not_stated`), with source/period/confidence labelled. Rent is never derived from sale price.
+- Basis note: aggregates cover 910 listings across 471 aggregate rows; the model was trained on 906 cleaned listings (4-listing difference documented in `data.json` `basis_note`).
 
 ## مثال محسوب وشرائح الإيجار (موثق)
 
 - مثال: شقة القاهرة الجديدة 120 م² بسعر مطلوب 12,000,000 جنيه ← التقدير **5,686,502 جنيه** (النطاق 2,770,464–8,602,540؛ 47,388 جنيه/م²). الأساس أسعار معروضة لا صفقات منفذة.
-- شرائح الإيجار: صفوف `indicative_unfurnished_benchmark` فقط تُعرض كإيجار استرشادي؛ صفوف الاستشهاد فقط لا تدخل الرقم. الإيجار لا يُشتق من سعر البيع.
+- شرائح الإيجار: 92 شريحة صالحة من أصل 107 تُنتج أرقامًا استرشادية موسومة بالدرجة (مرجعية/استشهادية) والمصدر والفترة؛ و15 صفًا مستبعدًا أبدًا. الإيجار لا يُشتق من سعر البيع.
 
 
 ## ملاحظة المراحل والأقسام الحكومية

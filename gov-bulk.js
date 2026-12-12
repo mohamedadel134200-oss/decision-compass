@@ -380,9 +380,13 @@ function loadResults(){
     if (!saved || !Array.isArray(saved.valuedRows)) return false;
     // R4: validate restored shape — a corrupted store is discarded, never crashes boot/model load
     const okRow = r => r && typeof r === 'object' && r.input && typeof r.input === 'object' && typeof r.input.city === 'string'
-      && isFinite(r.estimate) && Array.isArray(r.notes) && ['pending','approved','flagged'].includes(r.status);
+      && isFinite(r.estimate) && isFinite(r.low) && isFinite(r.high) && isFinite(r.ppsqm)
+      && (r.askingDev === null || r.askingDev === undefined || isFinite(r.askingDev))
+      && Array.isArray(r.notes) && ['pending','approved','flagged'].includes(r.status);
     if (!saved.valuedRows.every(okRow)) return false;
-    if (saved.refusedRows !== undefined && !Array.isArray(saved.refusedRows)) return false;
+    const okRefused = r => r && typeof r === 'object' && r.input && typeof r.input === 'object' && r.reason !== undefined;
+    if (saved.refusedRows !== undefined && (!Array.isArray(saved.refusedRows) || !saved.refusedRows.every(okRefused))) return false;
+    if (saved.duplicateRefs !== undefined && (!Array.isArray(saved.duplicateRefs) || !saved.duplicateRefs.every(x => typeof x === 'string'))) return false;
     runFileName = saved.fileName || ''; runAt = saved.runAt || ''; duplicateRefs = saved.duplicateRefs || [];
     valuedRows = saved.valuedRows; refusedRows = saved.refusedRows || [];
     loadReviews();
@@ -427,6 +431,13 @@ function runCSV(text, fileName){
     return;
   }
   const dataRows = parsed.slice(1);
+  if (!dataRows.length){
+    renderAll();
+    setStatus(lang === 'ar' ? 'الملف يحتوي على الترويسة فقط — لا صفوف بيانات للتقييم.' : 'File contains only the header row — no data rows to value.');
+    audit('file-rejected', fileName || '', 'Header-only file (0 data rows).');
+    saveResults();
+    return;
+  }
   // A-3: detect duplicate referenceIds up front — reviews are keyed per row
   // (file name + ref + row index, R1-1) with an estimate match, so no
   // decision can ever be overwritten by another row with the same ref,
@@ -468,13 +479,13 @@ function renderAll(opts){
   const tb = document.getElementById('govBulkResults');
   tb.innerHTML = valuedRows.map((r, i) => `<tr>
     <td>${esc(r.ref)}</td><td>${esc(r.input.city)}</td><td>${esc(r.input.district || '—')}</td>
-    <td>${esc(r.input.propertyType)}</td><td>${r.input.areaSqm}</td>
+    <td>${esc(r.input.propertyType)}</td><td>${esc(r.input.areaSqm)}</td>
     <td><b>${fmtN(r.estimate)}</b></td><td>${fmtN(r.low)}</td><td>${fmtN(r.high)}</td><td>${fmtN(r.ppsqm)}</td>
     <td>${esc(reliabilityLabel(r.reliability))}${r.askingDev !== null ? `<br><span class="muted">asking ${r.askingDev >= 0 ? '+' : ''}${r.askingDev.toFixed(1)}%</span>` : ''}</td>
     <td>${r.notes.length ? esc(r.notes.map(biText).join(' ')) : '—'}</td>
     <td data-status="${r.status}">${r.status === 'pending' ? t('pending') : r.status === 'approved' ? t('approved') : t('flagged') + (r.flagReason ? ': ' + esc(r.flagReason) : '')}</td>
-    <td><button data-act="approve" data-i="${i}">${t('approve')}</button>
-        <button data-act="flag" data-i="${i}">${t('flag')}</button></td></tr>`).join('');
+    <td><button data-act="approve" data-i="${i}" aria-label="${esc(t('approve') + ' — ' + r.ref)}">${t('approve')}</button>
+        <button data-act="flag" data-i="${i}" aria-label="${esc(t('flag') + ' — ' + r.ref)}">${t('flag')}</button></td></tr>`).join('');
   const rb = document.getElementById('govBulkRefused');
   rb.innerHTML = refusedRows.map(r => `<tr><td>${esc(r.ref)}</td><td>${esc(r.input.city || '—')}</td><td>${esc(r.input.areasqm || '—')}</td><td>${esc(biText(r.reason))}</td></tr>`).join('') ||
     `<tr><td colspan="4">${lang === 'ar' ? 'لا صفوف مرفوضة.' : 'No refused rows.'}</td></tr>`;
@@ -506,6 +517,24 @@ function bindUI(){
     rd.readAsText(f, 'UTF-8');
   });
   document.getElementById('govOperator').addEventListener('input', e => { operatorName = e.target.value.trim(); saveOperator(); });
+  const _up = document.getElementById('govBulkUpload');
+  if (_up) _up.addEventListener('change', () => {
+    const fn = document.getElementById('govBulkFileName');
+    const f = _up.files && _up.files[0];
+    if (fn) fn.textContent = f ? f.name : (lang === 'ar' ? 'لم يتم اختيار ملف بعد' : 'No file chosen yet');
+    if (f) setStatus((lang === 'ar' ? 'تم اختيار الملف: ' : 'File chosen: ') + f.name + (lang === 'ar' ? ' — اضغط «قيّم الملف» لتشغيل التقييم.' : ' — press “Value file” to run the valuation.'));
+  });
+  const _ex = document.getElementById('govBulkExample');
+  if (_ex) _ex.addEventListener('click', () => {
+    const csv = 'referenceId,city,district,compound,propertyType,finishingStatus,paymentMethod,installmentYears,downPaymentPercent,areaSqm,bedrooms,bathrooms,askingPrice\n'
+      + 'EXAMPLE-001,New Cairo,,,Apartment,Fully Finished,Cash,,,120,3,2,12000000\n'
+      + 'EXAMPLE-002,Alexandria,Smouha,,Apartment,Fully Finished,Cash,,,140,3,2,\n'
+      + 'EXAMPLE-003,Giza,,,Apartment,Fully Finished,Cash,,,100,2,1,\n'
+      + 'EXAMPLE-004,Aswan,,,Apartment,Fully Finished,Cash,,,120,3,2,\n';
+    runCSV(csv, 'worked-example.csv');
+    const fn = document.getElementById('govBulkFileName'); if (fn) fn.textContent = 'worked-example.csv';
+    setStatus(lang === 'ar' ? 'مثال عملي (بيانات تجريبية للتوضيح فقط): اكتمل التقييم — راجع النتائج وقائمة المراجعة والصفوف المرفوضة وسجل التدقيق.' : 'Worked example (illustrative sample data only): valuation complete — see results, review queue, refused rows and audit trail.');
+  });
   document.getElementById('govBulkResults').addEventListener('click', e => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const r = valuedRows[+b.dataset.i]; if (!r) return;
@@ -513,6 +542,7 @@ function bindUI(){
       r.status = 'approved'; r.flagReason = '';
       audit('approve', r.ref, 'Row ' + r.key + ' — estimate ' + fmtN(r.estimate) + ' EGP approved.');
       saveReviews(); renderAll();
+      const nb = document.querySelector('#govBulkResults button[data-act="approve"][data-i="' + b.dataset.i + '"]'); if (nb) nb.focus();
     } else {
       flagTarget = r;
       const box = document.getElementById('govFlagBox');
@@ -528,9 +558,11 @@ function bindUI(){
     if (!reason){ alert(t('reasonReq')); return; }
     flagTarget.status = 'flagged'; flagTarget.flagReason = reason;
     audit('flag', flagTarget.ref, 'Row ' + flagTarget.key + ' — ' + reason);
+    const _fi = valuedRows.indexOf(flagTarget);
     flagTarget = null; saveReviews(); renderAll();
+    const _fb = document.querySelector('#govBulkResults button[data-act="flag"][data-i="' + _fi + '"]'); if (_fb) _fb.focus();
   });
-  document.getElementById('govFlagCancel').addEventListener('click', () => { flagTarget = null; document.getElementById('govFlagBox').style.display = 'none'; });
+  document.getElementById('govFlagCancel').addEventListener('click', () => { const _fi = flagTarget ? valuedRows.indexOf(flagTarget) : -1; flagTarget = null; document.getElementById('govFlagBox').style.display = 'none'; const _fb = document.querySelector('#govBulkResults button[data-act="flag"][data-i="' + _fi + '"]'); if (_fb) _fb.focus(); });
   document.getElementById('govExportCsv').addEventListener('click', () => {
     if (!valuedRows.length && !refusedRows.length){ setStatus(lang === 'ar' ? 'لا نتائج للتنزيل.' : 'No results to download.'); return; }
     // A-7: one exportable record — valued rows AND refused rows (with reasons),
@@ -558,12 +590,38 @@ function bindUI(){
 function download(name, content, type){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type: type + ';charset=utf-8' }));
-  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function applyStrings(){
   document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.dataset.i18n; if (STR[lang][k] !== undefined) el.textContent = t(k); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { const k = el.dataset.i18nPh; if (STR[lang][k] !== undefined) el.placeholder = t(k); });
 }
+
+/* ------------------------------------------------- single valuation (D191)
+   Same validation + engine as bulk; used by the practical government
+   single-property form in apply.js. */
+function valueSingle(raw, entityLabel){
+  if (!BMODEL || !BDATA) return { ok:false, ref:(raw && raw.referenceid) || '', reason: lang === 'ar' ? 'النموذج والبيانات لم يُحمّلا بعد — انتظر لحظة ثم أعد المحاولة.' : 'Model and data not loaded yet — wait a moment and retry.' };
+  const v = validateRow(raw, 0);
+  if (!v.ok) return { ok:false, ref:v.ref, reason: biText(v.reason) };
+  const res = valueRow(v.row);
+  const rel = reliability(v.row.city);
+  const askingDev = (v.row.askingPrice !== null && v.row.askingPrice !== undefined) ? ((v.row.askingPrice - res.estimate) / res.estimate * 100) : null;
+  audit('single-valuation', v.ref, (entityLabel ? entityLabel + ' — ' : '') + 'Estimate ' + fmtN(res.estimate) + ' EGP for ' + v.row.city + ' ' + v.row.areaSqm + ' m².');
+  return { ok:true, ref:v.ref, input:v.row, ...res, reliability:rel, notes:v.notes, askingDev };
+}
+function addSingleToQueue(result, entityLabel){
+  if (!result || !result.ok) return false;
+  const notes = (result.notes || []).slice();
+  if (entityLabel) notes.push(bi('جهة الطلب: ' + entityLabel, 'Requesting entity: ' + entityLabel));
+  valuedRows.push({ key:'single|' + result.ref + '|' + Date.now(), ref:result.ref, input:result.input,
+    estimate:result.estimate, low:result.low, high:result.high, ppsqm:result.ppsqm,
+    reliability:result.reliability, notes, status:'pending', flagReason:'', askingDev:result.askingDev });
+  audit('single-added-to-queue', result.ref, (entityLabel ? entityLabel + ' — ' : '') + 'Single valuation added to the review queue (estimate ' + fmtN(result.estimate) + ' EGP).');
+  saveReviews(); renderAll();
+  return true;
+}
+window.DCGovBulk = { valueSingle, addSingleToQueue, ready: () => !!(BMODEL && BDATA) };
 
 /* ------------------------------------------------------------------ boot */
 function boot(){

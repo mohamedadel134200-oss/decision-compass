@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="logo.jpg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>اختبار القيمة المعروفة — بوصلة العقار | Known-Value Test — Real Estate Compass</title>
 <style>
@@ -49,7 +50,7 @@ footer{color:var(--muted);font-size:.88rem;padding:18px;text-align:center}
 <header>
   <div class="wrap">
     <h1 data-i18n="title">اختبار القيمة المعروفة — نموذج أولي</h1>
-    <p data-i18n="subtitle">بوصلة العقار — إجراء اختبار الدقة مقابل قيم مرجعية · نموذج أولي للتحضير فقط، وليس جزءًا من المنصة الحية</p>
+    <p data-i18n="subtitle">بوصلة العقار — إجراء اختبار الدقة مقابل قيم مرجعية · نموذج أولي للمرحلة الثانية منشور ضمن المنصة للتوضيح، وليس مخرجًا للمرحلة الأولى</p>
   </div>
 </header>
 <div class="wrap">
@@ -202,7 +203,7 @@ window.__KV_TEST__ = {mape, nScored: scored.length, medPct,
 const I18N = {
 ar:{
  title:'اختبار القيمة المعروفة — نموذج أولي',
- subtitle:'بوصلة العقار — إجراء اختبار الدقة مقابل قيم مرجعية · نموذج أولي للتحضير فقط، وليس جزءًا من المنصة الحية',
+ subtitle:'بوصلة العقار — إجراء اختبار الدقة مقابل قيم مرجعية · نموذج أولي للمرحلة الثانية منشور ضمن المنصة للتوضيح، وليس مخرجًا للمرحلة الأولى',
  csv:'تنزيل النتائج CSV',
  banner:'إفصاح صادق: لا تتوفر لدينا أي قيم مرجعية معتمدة من جهة مختصة. هذه الصفحة تُظهر إجراء الاختبار فقط، ولا تدّعي دقة مقيسة مقابل قيم تحتفظ بها جهة رسمية. كل «قيمة مرجعية» أدناه موسومة بأساسها صراحة: سعر طلب، أو وسيط أسعار طلب، أو حالة اصطناعية مُنشأة، أو فحص ذاتي للنموذج.',
  howTitle:'كيف يعمل هذا الاختبار؟',
@@ -235,7 +236,7 @@ ar:{
 },
 en:{
  title:'Known-Value Test — Prototype',
- subtitle:'Real Estate Compass — accuracy-test procedure against reference values · Preparation prototype only, not part of the live platform',
+ subtitle:'Real Estate Compass — accuracy-test procedure against reference values · Phase 2 prototype published within the platform for illustration, not a Phase 1 deliverable',
  csv:'Download results CSV',
  banner:'Honest disclosure: no approved reference values from a competent authority are available to us. This page demonstrates the test procedure only; it does not claim a measured accuracy against authority-held values. Every “reference value” below is explicitly labelled with its basis: an asking price, an asking-price median, a constructed synthetic case, or a model self-check.',
  howTitle:'How does this test work?',
@@ -317,7 +318,7 @@ document.getElementById('csvBtn').addEventListener('click', () => {
     '\n"NOTE: this MAPE measures agreement with asking prices / synthetic references only. It is NOT accuracy against approved reference values from a competent authority; no asking price here is an approved reference value."\n';
   const blob = new Blob(['\uFEFF' + head + rows + note], {type: 'text/csv;charset=utf-8'});
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'known-value-test-results.csv'; a.click();
+  a.href = URL.createObjectURL(blob); a.download = 'known-value-test-results.csv'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 render();
