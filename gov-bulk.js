@@ -595,7 +595,7 @@ function renderAll(opts){
   tb.innerHTML = valuedRows.map((r, i) => {
     const asking = r.input.askingPrice;
     const pill = (typeof asking === 'number' && asking > 0 && typeof r.askingDev === 'number')
-      ? `<br><span class="pill ${asking > r.high ? 'warn' : asking < r.low ? 'info' : 'good'}">${lang === 'ar' ? 'السعر المطلوب/المصرّح به' : 'Asking/declared'} ${r.askingDev >= 0 ? '+' : ''}${r.askingDev.toFixed(1)}% — ${asking > r.high ? (lang === 'ar' ? 'أعلى من النطاق' : 'above range') : asking < r.low ? (lang === 'ar' ? 'أقل من النطاق' : 'below range') : (lang === 'ar' ? 'داخل النطاق' : 'inside range')}</span>` : '';
+      ? `<br><span class="pill ${asking > r.high ? 'warn' : asking < r.low ? 'info' : 'good'}">${lang === 'ar' ? 'السعر المطلوب/المصرّح به' : 'Asking/declared'} ${(r.askingDev >= 0 ? '+' : '-') + (Math.abs(r.askingDev) > 1000000 ? '>1,000,000' : Math.abs(r.askingDev).toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1}))}% — ${asking > r.high ? (lang === 'ar' ? 'أعلى من النطاق' : 'above range') : asking < r.low ? (lang === 'ar' ? 'أقل من النطاق' : 'below range') : (lang === 'ar' ? 'داخل النطاق' : 'inside range')}</span>` : '';
     const prov = `<br><span class="small muted">${r.source === 'single' ? (lang === 'ar' ? 'فردي' : 'Single') : (lang === 'ar' ? 'جماعي' : 'Bulk')}` +
       `${(lang === 'ar' ? r.entity : (r.entityEn || r.entity)) ? ' · ' + esc(lang === 'ar' ? r.entity : (r.entityEn || r.entity)) : ''}` +
       `${r.sourceFile ? ' · ' + esc(r.sourceFile) : ''}${r.operator ? ' · ' + esc(r.operator) : ''}</span>`;

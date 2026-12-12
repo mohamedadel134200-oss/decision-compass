@@ -98,6 +98,7 @@ let govSingleStale=false;    // D211: inputs edited after calculation
 let govSingleRefusal='';     // last reasoned refusal text (current language at render)
 let govSingleSnapshot='';    // JSON of inputs the result belongs to
 let govGuideNote='';         // D220: per-entity guided-example narration
+let govSingleRecovered=false; // D249: invalid stored state was discarded (recovery note shown)
 const GOV_TYPES=[['Apartment','شقة'],['Villa','فيلا'],['Chalet','شاليه'],['Townhouse','تاون هاوس'],['Twin House','توين هاوس'],['Duplex','دوبلكس'],['Studio','استوديو'],['Penthouse','بنتهاوس'],['Hotel Apartment','شقة فندقية'],['Commercial','تجاري'],['Medical','طبي'],['iVilla','آي فيلا'],['Compound Project','مشروع كمبوند']];  /* D214: no dead Building choice */
 const GOV_GUIDES=[  // D220: one practical guided example per entity (illustrative data, labelled)
  {ref:'GUIDE-RTA',city:'Alexandria',district:'Smouha',area:140,beds:3,baths:2,asking:5000000,
@@ -119,16 +120,66 @@ function govDistrictLabel(d){if(!d)return d;if(!isAr())return d;
 function govTypeLabel(v){const t=GOV_TYPES.find(([x])=>x===v);return t?L(t[1],t[0]):v;}
 function persistGovSingle(){try{localStorage.setItem('dc-gov-single-v1',JSON.stringify(
  {form:govSingle,last:govSingleLast,stale:govSingleStale,snapshot:govSingleSnapshot}));}catch(e){}}
+function sanitizeGovSingleForm(f){  // D249: field-by-field, like A/B + bulk sanitizers
+ if(!f||typeof f!=='object'||Array.isArray(f))return null;
+ const str=v=>(typeof v==='string'?v:(typeof v==='number'&&isFinite(v)?String(v):''));
+ const cities=govCities();
+ return {entity:(Number.isInteger(f.entity)&&f.entity>=0&&f.entity<ENTITIES.length)?f.entity:0,
+  ref:str(f.ref),city:cities.includes(f.city)?f.city:'New Cairo',
+  district:typeof f.district==='string'?f.district:'',compound:str(f.compound),
+  ptype:GOV_TYPES.some(([v])=>v===f.ptype)?f.ptype:'Apartment',
+  finishing:['Fully Finished','Super Lux','Semi-Finished','Core & Shell'].includes(f.finishing)?f.finishing:'Fully Finished',
+  payment:f.payment==='Installment'?'Installment':'Cash',
+  years:str(f.years),down:str(f.down),area:str(f.area),beds:str(f.beds),baths:str(f.baths),asking:str(f.asking)};}
+function sanitizeGovSingleLast(r){  // D249: strict shape; stored range/ppsqm/deviation never trusted
+ const num=v=>(typeof v==='number'&&isFinite(v))?v:null;
+ const str=v=>(typeof v==='string'?v:'');
+ if(!r||typeof r!=='object'||Array.isArray(r)||r.ok!==true)return null;
+ if(typeof r.ref!=='string'||!r.ref)return null;
+ const est=num(r.estimate);if(est===null||est<=0)return null;
+ const inp=r.input;if(!inp||typeof inp!=='object'||Array.isArray(inp))return null;
+ if(typeof inp.city!=='string'||!govCities().includes(inp.city))return null;
+ if(typeof inp.propertyType!=='string'||!GOV_TYPES.some(([v])=>v===inp.propertyType))return null;
+ const area=num(inp.areaSqm);if(area===null||area<20||area>2000)return null;
+ if(!Array.isArray(r.notes))return null;
+ const notes=[];
+ for(const n of r.notes){
+  if(typeof n==='string')notes.push(n);
+  else if(n&&typeof n==='object'&&typeof n.ar==='string'&&typeof n.en==='string')notes.push({ar:n.ar,en:n.en});
+  else return null;}
+ const asking=(inp.askingPrice===null||inp.askingPrice===undefined)?null:num(inp.askingPrice);
+ if(inp.askingPrice!==null&&inp.askingPrice!==undefined&&(asking===null||asking<=0))return null;
+ const beds=(inp.bedrooms===null||inp.bedrooms===undefined)?3:num(inp.bedrooms);
+ const baths=(inp.bathrooms===null||inp.bathrooms===undefined)?2:num(inp.bathrooms);
+ if(beds===null||baths===null||beds<0||beds>20||baths<0||baths>20)return null;
+ const q=0.5128;  // D209: recompute range/ppsqm/deviation on restore
+ const relN=(r.reliability&&typeof r.reliability==='object')?num(r.reliability.n):null;
+ return {ok:true,ref:r.ref,
+  input:{city:inp.city,district:str(inp.district),compound:str(inp.compound),
+   propertyType:inp.propertyType,
+   finishingStatus:str(inp.finishingStatus)||'Fully Finished',
+   paymentMethod:str(inp.paymentMethod)||'Cash',
+   installmentYears:num(inp.installmentYears)??0,downPaymentPercent:num(inp.downPaymentPercent)??0,
+   areaSqm:area,bedrooms:beds,bathrooms:baths,askingPrice:asking},
+  estimate:Math.round(est),
+  low:Math.round(Math.max(est*(1-q),est*0.02)),high:Math.round(est*(1+q)),
+  ppsqm:Math.round(est/area),
+  reliability:{n:(relN===null||relN<0)?0:relN,thin:(relN===null||relN<0)?true:relN<20},
+  notes,askingDev:asking!==null?((asking-est)/est*100):null,
+  entity:str(r.entity),entityEn:str(r.entityEn),operator:str(r.operator),
+  runAt:str(r.runAt),sourceFile:str(r.sourceFile),source:'single'};}
 function restoreGovSingle(){try{const sv=JSON.parse(localStorage.getItem('dc-gov-single-v1')||'null');
- if(!sv||typeof sv!=='object')return;
- if(sv.form&&typeof sv.form==='object')govSingle=Object.assign({},govSingle,sv.form);
- const r=sv.last;
- if(r&&r.ok&&typeof r.estimate==='number'&&isFinite(r.estimate)&&r.estimate>0&&r.input&&typeof r.input.areaSqm==='number'){
-  const q=0.5128;  // D209: recompute range/ppsqm on restore, never trust stored range
-  r.low=Math.round(Math.max(r.estimate*(1-q),r.estimate*0.02));r.high=Math.round(r.estimate*(1+q));
-  r.ppsqm=Math.round(r.estimate/r.input.areaSqm);
-  govSingleLast=r;govSingleStale=!!sv.stale;govSingleSnapshot=typeof sv.snapshot==='string'?sv.snapshot:'';}
-}catch(e){}}
+ if(!sv||typeof sv!=='object'||Array.isArray(sv))return;
+ const form=sanitizeGovSingleForm(sv.form);if(form)govSingle=form;
+ if(sv.last!==null&&sv.last!==undefined){
+  const clean=sanitizeGovSingleLast(sv.last);
+  if(clean){govSingleLast=clean;govSingleStale=sv.stale===true;
+   govSingleSnapshot=typeof sv.snapshot==='string'?sv.snapshot:'';}
+  else{/* D249: invalid stored result discarded with recovery — the section
+          always renders; the corrupt value never recurs on the next load. */
+   govSingleLast=null;govSingleStale=false;govSingleSnapshot='';govSingleRecovered=true;
+   try{localStorage.removeItem('dc-gov-single-v1');}catch(e){}}}
+}catch(e){try{localStorage.removeItem('dc-gov-single-v1');}catch(_){}}}
 restoreGovSingle();
 function govCities(){try{if(typeof DATA!=='undefined'&&DATA&&DATA.city_lat)return Object.keys(DATA.city_lat);}catch(e){}return ['New Cairo','Cairo','Alexandria','6th of October','Sheikh Zayed','New Capital','North Coast','Ain Sokhna','Red Sea','Mostakbal City','Madinaty','Giza'];}
 function govDistricts(city){/* D236: dropdown hygiene — no city-name-as-district artifacts, no duplicate labels/values (bulk CSV validation still uses the full data list, so model keys are preserved). */
@@ -169,7 +220,8 @@ function govFmtDev(dev){/* D238: readable huge deviations, exact asking/estimate
  return sign+a.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';}
 function govSingleResultHTML(){  // D219/D211: result re-rendered from state — language switch never destroys it
  if(govSingleRefusal)return `<span class="pill warn">${L('رفض مسبّب — لا رقم','Reasoned refusal — no number')}</span> ${esc(govSingleRefusal)}`;
- const r=govSingleLast; if(!r)return L('لم يُحسب تقييم فردي بعد. املأ الحقول أو شغّل مثالًا عمليًا/موجَّهًا.','No single valuation calculated yet. Fill the fields or run a worked/guided example.');
+ const r=govSingleLast; if(!r)return (govSingleRecovered?`<span class="pill warn">${L('استُعيدت الحالة','State recovered')}</span> ${L('كانت نتيجة فردية محفوظة غير صالحة الشكل فحُذفت بأمان؛ لم تُعرض أي قيمة منها. احسب تقييمًا جديدًا.','A stored single-valuation result had an invalid shape and was safely discarded; none of its values were shown. Calculate a new valuation.')} `:'')
+  +L('لم يُحسب تقييم فردي بعد. املأ الحقول أو شغّل مثالًا عمليًا/موجَّهًا.','No single valuation calculated yet. Fill the fields or run a worked/guided example.');
  const ent=ENTITIES[govSingle.entity]||ENTITIES[0];
  const rel=r.reliability?(r.reliability.thin?L('عينة رقيقة','Thin sample'):L('حجم عينة المدينة','City sample size'))+' n='+(r.reliability.n||0)
    +' — '+L('النطاق ±51.28% وMAPE 30.39% لا يتقلصان بحجم العينة','the ±51.28% range and 30.39% MAPE do not shrink with sample size'):'';
@@ -184,7 +236,7 @@ function govSingleResultHTML(){  // D219/D211: result re-rendered from state —
  ${esc(govCityLabel(r.input.city))}${r.input.district?' / '+esc(govDistrictLabel(r.input.district)):''} · ${esc(govTypeLabel(r.input.propertyType))} · ${esc(r.input.areaSqm)} م²<br>
  ${L('النطاق','Range')}: ${fmt(r.low)} – ${fmt(r.high)} ${L('جنيه','EGP')} · ${fmt(r.ppsqm)} ${L('جنيه/م²','EGP/m²')} · ${L('الموثوقية','Reliability')}: ${esc(rel)}${pill}${govAreaContext(r)}<br>
  ${(r.input.areaSqm<=30||r.input.areaSqm>=1000)?`<br><span class="pill warn">${L('تنبيه حدود المساحة','Area-boundary caution')}</span> <span class="small">${L('المساحة قرب حد النطاق المسموح (20–2000 م²)؛ الاستقراء عند الحدود استرشادي ويحتاج مراجعة ميدانية قبل الاعتماد.','Area is near the allowed-range boundary (20–2000 m²); boundary extrapolation is indicative and needs field review before reliance.')}</span>`:''}
- ${r.notes&&r.notes.length?'<span class="small muted">'+esc(r.notes.map(n=>typeof n==='object'?(isAr()?n.ar:n.en):n).join(' '))+'</span><br>':''}
+ ${Array.isArray(r.notes)&&r.notes.length?'<span class="small muted">'+esc(r.notes.map(n=>(n&&typeof n==='object')?(isAr()?String(n.ar||''):String(n.en||'')):String(n??'')).join(' '))+'</span><br>':''}
  <span class="small muted">${L('أساس أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة.','Asking-price basis (906 listings), not executed transactions; subject to human/committee review.')}</span>
  <div class="actions"><button class="btn-soft" type="button" id="govSingleDownload" ${govSingleStale?'disabled':''}>${L('تنزيل النتيجة','Download result')}</button>
  <button class="btn-soft" type="button" id="govSinglePrint" ${govSingleStale?'disabled':''}>${L('طباعة النتيجة','Print result')}</button>
@@ -390,7 +442,14 @@ function renderGov(){
    a.download='gov-single-'+r.ref+'.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);});}
   if(pr&&!pr.dataset.govBound){pr.dataset.govBound='1';pr.addEventListener('click',()=>{if(!govSingleLast||govSingleStale)return;
    const w=window.open('','_blank');if(!w)return;
-   w.document.write('<!DOCTYPE html><html lang="'+(isAr()?'ar':'en')+'" dir="'+(isAr()?'rtl':'ltr')+'"><head><meta charset="utf-8"><title>'+esc(L('تقييم فردي استرشادي','Indicative single valuation'))+'</title></head><body style="font-family:sans-serif;line-height:1.8">'+govSingleResultHTML()+'<p><button onclick="window.print()">'+L('طباعة','Print')+'</button></p></body></html>');
+   /* D240/D241: print report carries the FRA 191/2026 checklist (as the
+      standards section promises for every printed report) and no dead
+      interactive buttons/links copied from the result card. */
+   const _printBody=govSingleResultHTML()
+    .replace(/<div class="actions">[\s\S]*?<\/div>/,'')
+    .replace(/<button[\s\S]*?<\/button>/g,'')
+    .replace(/<a\s[^>]*href="#[^"]*"[^>]*>[\s\S]*?<\/a>/g,'');
+   w.document.write('<!DOCTYPE html><html lang="'+(isAr()?'ar':'en')+'" dir="'+(isAr()?'rtl':'ltr')+'"><head><meta charset="utf-8"><title>'+esc(L('تقييم فردي استرشادي','Indicative single valuation'))+'</title><style>table{border-collapse:collapse}th,td{border:1px solid #999;padding:4px 8px;text-align:start}.pill{border:1px solid #999;border-radius:999px;padding:0 8px}.table-scroll{overflow-x:auto}</style></head><body style="font-family:sans-serif;line-height:1.8">'+_printBody+fraChecklistHTML()+'</body></html>');
    w.document.close();w.focus();});}}
  bindGovResultButtons();
  if(_form)_form.addEventListener('submit',e=>{e.preventDefault();captureGovSingle();
@@ -689,10 +748,17 @@ function renderTypes(){
  </tbody></table></div>
  <p><b>${L('الأرض فئة أصول وليست نوع عقار في التقييم.','Land is an asset class, not a valuation type.')}</b> ${L('يلزم لتقييمها: المساحة، الواجهة، الاستخدام المسموح، المرافق، طريق الوصول. الأسعار المنشورة (23 سعرًا من مصادر رسمية: 3 طرح رسمي و20 تعريفة رسمية لاستخدام صناعي) سياق فقط وليست تقييمًا.',
  'Valuing it requires area, frontage, permitted use, utilities and road access. Published prices (23 official-source prices: 3 official offerings, 20 official-tariff industrial) are context only, not a valuation.')}</p></div>`;
- // add Industrial/Hotel to selector once options exist
+  // D245: Industrial/Hotel options labelled in all 8 languages and
+  // re-labelled on every render (language switch included).
+  const _noDataLabel=v=>{const M={
+   Industrial:['صناعي (بلا بيانات)','Industrial (no data)','Industriel (sans données)','Промышленный (нет данных)','工业（无数据）','工業（データなし）','산업용 (데이터 없음)','Industriell (keine Daten)'],
+   Hotel:['فندقي مستقل (بلا بيانات)','Hotel standalone (no data)','Hôtel indépendant (sans données)','Отдельный отель (нет данных)','独立酒店（无数据）','独立ホテル（データなし）','독립 호텔 (데이터 없음)','Eigenständiges Hotel (keine Daten)']}[v];
+   return (typeof dcL==='function')?dcL(...M):L(M[0],M[1]);};
  let tries=0; const addOpts=()=>{tries++;const sel=$('ptype');
-  if(sel&&sel.options.length>3){['Industrial','Hotel'].forEach(v=>{if(![...sel.options].some(o=>o.value===v)){
-    const o=document.createElement('option');o.value=v;o.textContent=v==='Industrial'?L('صناعي (بلا بيانات)','Industrial (no data)'):L('فندقي مستقل (بلا بيانات)','Hotel standalone (no data)');sel.appendChild(o);}});return;}
+  if(sel&&sel.options.length>3){['Industrial','Hotel'].forEach(v=>{
+     let o=[...sel.options].find(x=>x.value===v);
+     if(!o){o=document.createElement('option');o.value=v;sel.appendChild(o);}
+     o.textContent=_noDataLabel(v);});return;}
   if(tries<100)setTimeout(addOpts,150);};
  addOpts();
 }
@@ -781,6 +847,9 @@ function expansionCompute(city,district,type,compound){
  const compMedian=medians.length?(medians.length%2?medians[(medians.length-1)/2]:(medians[medians.length/2-1]+medians[medians.length/2])/2):null;
  return{level,donors,poolN,homeN,home,displayed,compMedian,confidence,N};
 }
+function expansionDistrictLabel(d){return d?govDistrictLabel(d):L('غير محدد','Unspecified');}
+function expansionTypeLabel(t){const hit=TYPES16.find(([en])=>en===t)||GOV_TYPES.find(([en])=>en===t);
+ return hit?L(hit[1],hit[0]):(t?String(t):L('غير محدد','Unspecified'));}
 function renderExpansion(){
  const el=$('applyExpansion'); if(!el)return;
  const v=(typeof state!=='undefined'&&state)?state.valuation:null;
@@ -791,8 +860,8 @@ function renderExpansion(){
  if(!x){el.innerHTML='';return;}
  let stmt;
  if(x.level===0)stmt=L(`مماثلات الحي كافية (n=${x.homeN} ≥ 20) — بلا توسيع.`,`District comparables are sufficient (n=${x.homeN} ≥ 20) — no expansion.`);
- else if(x.level===1)stmt=L(`وُسّعت المماثلات: حيّك n=${x.homeN} < 20، فأُضيفت أحياء متجانسة مشابهة في المدينة نفسها (${x.donors.map(d=>d.district).join('، ')}) حتى بلغ التجمع n=${x.poolN}. «القريب» تشابه تجانس داخل المدينة فقط، لا مسافة جغرافية ولا مدينة أخرى. الثقة مخفَّضة؛ قد تبقى أفضل الصفوف من حيّك نفسه.`,
-   `Comparables expanded: your district n=${x.homeN} < 20, so similar homogeneous districts in the same city were added (${x.donors.map(d=>d.district).join(', ')}) until the pool reached n=${x.poolN}. “Nearby” means homogeneity similarity within the same city only — never geographic distance or another city. Confidence reduced; the best rows may still be your own district’s.`);
+ else if(x.level===1)stmt=L(`وُسّعت المماثلات: حيّك n=${x.homeN} < 20، فأُضيفت أحياء متجانسة مشابهة في المدينة نفسها (${x.donors.map(d=>expansionDistrictLabel(d.district)).join('، ')}) حتى بلغ التجمع n=${x.poolN}. «القريب» تشابه تجانس داخل المدينة فقط، لا مسافة جغرافية ولا مدينة أخرى. الثقة مخفَّضة؛ قد تبقى أفضل الصفوف من حيّك نفسه.`,
+   `Comparables expanded: your district n=${x.homeN} < 20, so similar homogeneous districts in the same city were added (${x.donors.map(d=>expansionDistrictLabel(d.district)).join(', ')}) until the pool reached n=${x.poolN}. “Nearby” means homogeneity similarity within the same city only — never geographic distance or another city. Confidence reduced; the best rows may still be your own district’s.`);
  else if(x.level===2)stmt=L(`لا مانح صلب في المدينة؛ عُرضت أفضل مماثلات المدينة كلها (تجمع n=${x.poolN}) بلا مكافأة حي. الثقة منخفضة.`,
    `No solid donor in the city; the best city-wide comparables are shown (pool n=${x.poolN}) with no district bonus. Confidence low.`);
  else stmt=L(`امتناع مسبّب: تجمع المدينة بعد الحارس أقل من 20 إعلانًا — لا مماثلات موسَّعة ولا رقم مختلق.`,
@@ -802,7 +871,7 @@ function renderExpansion(){
  <p>${esc(stmt)}${homogLine}</p>
  ${x.displayed.length?`<p class="small">${L('الوسيط المقارن للصفوف المعروضة','Comparative median of displayed rows')}: <b>${fmt(x.compMedian)} ${L('جنيه/م²','EGP/m²')}</b> (${L('وسيط وسائط الصفوف، تعريف المنصة القائم','median of row medians, existing platform definition')}) · ${L('الثقة','Confidence')}: ${esc(x.confidence)}</p>
  <div class="table-scroll"><table><thead><tr><th>${L('الحي','District')}</th><th>${L('النوع','Type')}</th><th>n</th><th>${L('وسيط المتر','Median EGP/m²')}</th></tr></thead><tbody>
- ${x.displayed.map(r=>`<tr><td>${esc(r.district)}</td><td>${esc(r.propertyType)}</td><td>${r.n_listings}</td><td>${fmt(r.median_price_per_sqm_egp)}</td></tr>`).join('')}
+ ${x.displayed.map(r=>`<tr><td>${esc(expansionDistrictLabel(r.district))}</td><td>${esc(expansionTypeLabel(r.propertyType))}</td><td>${r.n_listings}</td><td>${fmt(r.median_price_per_sqm_egp)}</td></tr>`).join('')}
  </tbody></table></div>`:''}
  <p class="small muted">${L('التوسيع يغيّر تجمع الأدلة وتسمية الثقة فقط؛ لا يغيّر رقم التقدير ولا معدلات خطأ النموذج.','Expansion changes the evidence pool and confidence label only; it does not change the estimate or model error rates.')}</p></div>`;
 }
@@ -841,7 +910,7 @@ function watchPrint(){
   const div=document.createElement('div');div.id='applyFraPrint';
   let extra=fraChecklistHTML();
   try{const x=expansionCompute(v.cityEn,v.district,v.ptype,v.compound);
-   if(x)extra+=`<p>${L('المماثلات','Comparables')}: ${L('المستوى','level')} ${x.level} · ${L('تجمع الأدلة','evidence pool')} n=${x.poolN} · ${L('الثقة','confidence')} ${esc(x.confidence)}${x.donors.length?' · '+L('أحياء مانحة','donor districts')+': '+esc(x.donors.map(d=>d.district).join(', ')):''}</p>`;}catch(e){}
+   if(x)extra+=`<p>${L('المماثلات','Comparables')}: ${L('المستوى','level')} ${x.level} · ${L('تجمع الأدلة','evidence pool')} n=${x.poolN} · ${L('الثقة','confidence')} ${esc(x.confidence)}${x.donors.length?' · '+L('أحياء مانحة','donor districts')+': '+esc(x.donors.map(d=>expansionDistrictLabel(d.district)).join(', ')):''}</p>`;}catch(e){}
   if(rentLast&&rentLast.row&&rentLast.sel&&v.cityEn&&rentLast.sel.city===v.cityEn){const rr=rentLast.row;
    const rentTxt=rr.median!=null?fmt(rr.median)+' '+L('جنيه/شهر','EGP/month')
     :(rr.low!=null&&rr.high!=null)?fmt(rr.low)+' – '+fmt(rr.high)+' '+L('جنيه/شهر (نطاق بلا رقم وسطي)','EGP/month (range, no central figure)')
