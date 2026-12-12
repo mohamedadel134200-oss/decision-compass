@@ -1,6 +1,6 @@
 {
  "meta": {
-  "title": "Homogeneity Index — Real Estate Compass price atlas (PREP ONLY)",
+  "title": "Homogeneity Index — Real Estate Compass price atlas",
   "generated_by": "compute_homogeneity.py (reads data.json, never hand-typed)",
   "source_file": "decision-compass-pages/data.json (demo platform, read-only)",
   "source_aggregates_rows": 471,

@@ -59393,7 +59393,7 @@
   "nile_lines_source": "Nile: OSM relation 50793 (Delta + Cairo, lat 29.436-30.575) + Natural Earth 10m rivers/lake centerlines (public domain): main stem + Lake Nasser south of Cairo and Rosetta/Damietta branches to the sea, clipped to Egypt lat>=22, 2026-12-11"
  },
  "basis_note": {
-  "aggregates_rows": 910,
+  "aggregates_rows": 471, "aggregates_listings_sum": 910,
   "cleaned_listings": 906,
   "note_ar": "التجميعات مبنية على 910 صفوف إعلانات؛ النموذج مدرب على 906 إعلانات منظفة. الفرق 4 صفوف موثق ولا يُخفى.",
   "note_en": "Aggregates cover 910 listing rows; the model was trained on 906 cleaned listings. The 4-row difference is documented, not hidden.",

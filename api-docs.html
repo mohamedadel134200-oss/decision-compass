@@ -45,7 +45,7 @@
 <div style="background:#0b2545;color:#fff;padding:10px 20px"><a href="index.html#government" style="color:#e3c766;font-weight:800">عودة إلى مكتب الجهات الحكومية — بوصلة العقار</a> · <a href="index.html#home" style="color:#fff">المنصة الرئيسية</a> <span dir="ltr">(Back to the Government Workbench)</span></div>
 <header><div class="wrap">
   <h1>بوصلة العقار — توثيق واجهات برمجة التطبيقات</h1>
-  <p>Decision Compass · Backend API v1 · FastAPI + SQLite · المنصة الوطنية للذكاء العقاري والاستثماري</p>
+  <p>بوصلة العقار / Real Estate Compass · Backend API (<code>/api/v1</code>) · FastAPI + SQLite · المنصة الوطنية للذكاء العقاري والاستثماري · فريق بوصلة القرار (Decision Compass team)</p>
   <p class="en">API Documentation — prepared 12 Dec 2026 from the backend code itself. Every endpoint below is cited to its file and line in VERIFICATION.md.</p>
   <span class="tag">إعداد فقط — PREPARATION ONLY</span>
 </div></header>
@@ -63,10 +63,16 @@
   <p class="note"><strong>ملاحظة صدق:</strong> كل مسار وحقل وحدّ وخطأ في هذه الصفحة مأخوذ من الكود نفسه. قيم الردود في الأمثلة توضيحية ما لم تُذكر كقيم مقروءة من ملف بيانات — الخلفية <strong>لم تُشغَّل</strong> في هذا الإعداد (مكتبات بايثون غير مثبّتة على هذا الجهاز ولم يُثبَّت شيء).</p>
 </section>
 
+<section id="entities">
+  <h2>الجهات الأربع المستهدفة — The four target entities</h2>
+  <p>مصلحة الضرائب العقارية (Real Estate Taxation Authority (RTA / RETA)) · مصلحة الضرائب المصرية (Egyptian Tax Authority (ETA)) · جهاز إدارة والتصرف في الأموال المستردة والمتحفظ عليها (Recovered and Seized Assets Management Authority) · الهيئة العامة للخدمات الحكومية (General Authority for Government Services (GAGS)).</p>
+</section>
+
 <section id="inventory">
   <h2>جرد المسارات — Route inventory</h2>
   <p><strong>106</strong> مسارات مزخرفة في الكود: <strong>89</strong> نقطة API ‏(88 تحت <code>/api/v1/*</code> + ‏<code>GET /health</code>) + ‏<strong>17</strong> صفحة HTML ثابتة يخدمها التطبيق نفسه. الجدول الكامل مع الاستشهاد بسطر الكود في <code>VERIFICATION.md</code>.</p>
-  <input class="filter" id="routeFilter" type="search" placeholder="ابحث في المسارات… / Filter routes…" aria-label="Filter routes">
+  <input class="filter" id="routeFilter" type="search" placeholder="ابحث في كل المسارات والنقاط… / Filter all routes &amp; endpoints…" aria-label="Filter all routes and endpoints">
+  <p id="routeFilterEmpty" class="note" hidden>لا نتائج مطابقة في أي جدول أو قسم — جرّب كلمة أخرى. / No matches in any table or section — try another term.</p>
   <table id="routeTable">
     <thead><tr><th>المجال / Area</th><th>الملف</th><th>المسارات</th><th>المصادقة</th></tr></thead>
     <tbody>
@@ -88,7 +94,7 @@
     <li><strong>مفتاح الإدارة:</strong> ترويسة <code>X-Admin-Key</code> مقابل <code>NREIIP_ADMIN_KEY</code>. <strong>التطبيق يرفض الإقلاع ما لم يكن مفتاحا الإدارة والاستقبال ≥24 حرفًا</strong> (إلا بمفاتيح التطوير المعلنة مع <code>NREIIP_ALLOW_DEV_KEYS=1</code> خارج الإنتاج).</li>
     <li><strong>مفتاح الاستقبال:</strong> ترويسة <code>X-API-Key</code> مقابل <code>NREIIP_INGEST_KEY</code>.</li>
     <li><strong>Passkeys (WebAuthn):</strong> أربع نقاط؛ RP ID من <code>NREIIP_RP_ID</code>؛ يُخزَّن المفتاح العام فقط؛ التحدي ينتهي خلال 5 دقائق.</li>
-    <li><strong>⚠️ حساب تجريبي مزروع:</strong> بكلمة مرور مكتوبة في المصدر (<code>auth.py:70-77</code>) تُنشأ عند كل إقلاع غير إنتاجي — يجب إزالتها/تدويرها قبل أي نشر عام (PATCH-PLAN P2).</li>
+    <li><strong>حساب العرض التجريبي:</strong> أُزيلت كلمة المرور المكتوبة في المصدر في 12 ديسمبر 2026 من حزمتي الخلفية؛ الحساب لا يُنشأ إلا بكلمة مرور من البيئة فقط عبر <code>NREIIP_DEMO_PASSWORD</code> (12 حرفًا على الأقل)، وبدونها لا يُنشأ أي حساب. ما زال معلّقًا: حذف صفوف الحساب القديم من قاعدة البيانات المحلية واختبار دخان الخلفية (لم يُشغَّل هنا).</li>
     <li><strong>بوابة الدخول:</strong> المسارات العامة في <code>_PUBLIC_PREFIXES</code> تمر بلا جلسة، لكن كثيرًا من معالجاتها تستدعي <code>require_user()</code> بنفسها — «عام» في الوسيط لا تعني «بلا مصادقة».</li>
   </ul>
 </section>
@@ -204,13 +210,13 @@
 </section>
 
 <section id="patch">
-  <h2>خطة التصحيح — PATCH-PLAN <span class="en">(ready to apply, NOT applied)</span></h2>
-  <p class="note">لم يُطبَّق أي بند هنا على أي ملف. كل بند يحتاج أمرًا صريحًا من محمد قبل التنفيذ.</p>
+  <h2>خطة التصحيح — PATCH-PLAN <span class="en">(P2 applied 12 Dec 2026; the rest not applied)</span></h2>
+  <p class="note">طُبّق بند P2 فقط (إزالة كلمة المرور المكتوبة في المصدر) في 12 ديسمبر 2026. بقية البنود لم تُطبَّق وتحتاج أمرًا صريحًا من محمد قبل التنفيذ.</p>
   <table>
     <thead><tr><th>#</th><th>التصحيح</th><th>التحقق</th></tr></thead>
     <tbody>
       <tr><td>P1</td><td><strong>توحيد الحزمتين:</strong> نسخ <code>tax_copilot.py</code> إلى الحزمة المتكاملة (أو حذف مساعدها المضمّن القديم) حتى يتطابق سلوك <code>/assistant/ask</code>.</td><td>تطابق قسم المساعد + اختبارات copilot ‏9/9</td></tr>
-      <tr><td>P2</td><td><strong>إزالة حساب القاضي المزروع</strong> (<code>auth.py:70-77</code>)؛ الإنشاء فقط من <code>NREIIP_DEMO_PASSWORD</code> وتدوير أي كلمة مرور استُخدمت.</td><td>لا كلمة مرور حرفية في <code>auth.py</code>؛ الدخول القديم يفشل</td></tr>
+      <tr><td>P2</td><td><strong>أُنجز في الكود (12 ديسمبر 2026):</strong> أُزيلت كلمة المرور المكتوبة في المصدر من حزمتي الخلفية؛ الإنشاء فقط من <code>NREIIP_DEMO_PASSWORD</code> (12 حرفًا على الأقل) وبدونها لا يُنشأ الحساب. المتبقي: حذف صفوف الحساب القديم من قاعدة البيانات المحلية واختبار دخان الخلفية.</td><td>لا كلمة مرور حرفية في المصدر؛ تنظيف قاعدة البيانات المحلية واختبار الدخان ما زالا معلّقين</td></tr>
       <tr><td>P3</td><td><strong>إقلاع + اختبار دخان (مستحق):</strong> على جهاز مثبّت عليه <code>requirements.txt</code> — ‏pytest ثم curl للنقاط §6.1/6.4/6.5/6.6 + ‏<code>/health</code> + ‏<code>/openapi.json</code> ومقارنة قائمة المسارات الحية مع <code>VERIFICATION.md</code> (المتوقع 106).</td><td>سجل pytest + سجل دخان؛ أي اختلاف يُصحَّح في هذا التوثيق</td></tr>
       <tr><td>P4</td><td><strong>مصفوفة اختبار لكل مجموعة مسارات</strong> (تقييم، عدالة، امتناع إيجار، أطلس، مساعد + حد 429، ضريبة، مصادقة، بيع، شهادة، استقبال، إدارة).</td><td>قائمة مسار ← اسم اختبار في <code>VERIFICATION.md</code></td></tr>
       <tr><td>P5</td><td><strong>ترقيم صفحات</strong> (<code>limit</code>/<code>offset</code>) لقوائم البيع واللقطات والكمبوندات والتنبيهات والإصدارات وKB — مع بقاء الافتراضيات كما هي.</td><td><code>?limit=2&amp;offset=2</code> يعيد الصفحة الثانية</td></tr>
@@ -225,7 +231,7 @@
   <h2>أسئلة مفتوحة — Open questions</h2>
   <ol>
     <li>أي حزمة هي المعتمدة — GitHub أم المتكاملة — وبأي اتجاه يُوحَّد المساعد الضريبي (P1)؟</li>
-    <li>حساب القاضي التجريبي: يُلغى تمامًا قبل النشر أم يُبقى خلف كلمة مرور من البيئة (P2)؟</li>
+    <li>حساب العرض التجريبي: حُسم في الكود (بيئة فقط، 12 ديسمبر 2026)؛ المتبقي حذف صفوفه القديمة من قاعدة البيانات المحلية واختبار دخان الخلفية.</li>
     <li>الإيجار: توصيل <code>rent_model.py</code> أم حذفه (P6)؟ ولا بيانات إيجار بعد في الحالتين.</li>
     <li>هل هذه الواجهة لمطوّرين خارجيين (تحتاج ترقيمًا ومفاتيح API ومفاتيح إنجليزية) أم للواجهة الأمامية للمنصة فقط (تصميم الجلسة الحالي يكفي)؟</li>
     <li>تفعيل المساعد علنًا عند نشر المرحلة 2 أم إبقاؤه خلف تسجيل الدخول حتى توقيع المختص الضريبي؟</li>
@@ -233,19 +239,48 @@
   </ol>
 </section>
 </main>
-<footer>بوصلة العقار / Decision Compass — API Documentation · أُعدّ 12 ديسمبر 2026 (Bundle 3, Worker 9) · إعداد فقط — لم يُمسّ العرض أو الكتيبات أو مواد التقديم.</footer>
+<footer>بوصلة العقار / Real Estate Compass — API Documentation · فريق بوصلة القرار · أُعدّ 12 ديسمبر 2026 (Bundle 3, Worker 9) · إعداد فقط — لم يُمسّ العرض أو الكتيبات أو مواد التقديم.</footer>
 <script>
 (function(){
   try{
     var input=document.getElementById('routeFilter');
-    var table=document.getElementById('routeTable');
-    if(!input||!table){return;}
+    if(!input){return;}
+    var empty=document.getElementById('routeFilterEmpty');
+    /* D229: filter searches every table row and every endpoint block/section,
+       not only the 6-row inventory table. */
+    var rows=Array.prototype.slice.call(document.querySelectorAll('table tbody tr'));
+    var groups=[];
+    var ep=document.getElementById('endpoints');
+    if(ep){
+      var cur=null;
+      Array.prototype.forEach.call(ep.children,function(el){
+        if(el.tagName==='H3'){cur={els:[el],text:el.textContent};groups.push(cur);}
+        else if(cur&&el.tagName!=='TABLE'){cur.els.push(el);cur.text+=' '+el.textContent;}
+        else if(el.tagName==='TABLE'){cur=null;}
+      });
+    }
+    var sections=Array.prototype.slice.call(document.querySelectorAll('main section'));
     input.addEventListener('input',function(){
-      var q=input.value.toLowerCase();
-      var rows=table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
-      for(var i=0;i<rows.length;i++){
-        rows[i].style.display=rows[i].textContent.toLowerCase().indexOf(q)>-1?'':'none';
-      }
+      var q=input.value.trim().toLowerCase();
+      var visible=0;
+      rows.forEach(function(r){
+        var show=!q||r.textContent.toLowerCase().indexOf(q)>-1;
+        r.style.display=show?'':'none'; if(show&&q)visible++;
+      });
+      groups.forEach(function(g){
+        var show=!q||g.text.toLowerCase().indexOf(q)>-1;
+        g.els.forEach(function(el){el.style.display=show?'':'none';});
+        if(show&&q)visible++;
+      });
+      sections.forEach(function(s){
+        if(!q||s.id==='inventory'){s.style.display='';return;}
+        var hasVisible=Array.prototype.some.call(s.querySelectorAll('table tbody tr'),function(r){return r.style.display!=='none';})
+          ||groups.some(function(g){return s.contains(g.els[0])&&g.els[0].style.display!=='none';});
+        var textMatch=s.textContent.toLowerCase().indexOf(q)>-1;
+        s.style.display=(hasVisible||textMatch)?'':'none';
+        if(!hasVisible&&textMatch)visible++;
+      });
+      if(empty)empty.hidden=!(q&&visible===0);
     });
   }catch(e){/* filter is optional; never break the page */}
 })();

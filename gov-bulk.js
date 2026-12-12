@@ -225,14 +225,15 @@ const ALIASES = {  // R4: Arabic headers accepted alongside the English template
 /* R4 numeric normalisation: Arabic-Indic / Eastern digits, Arabic decimal and
    thousands separators, and thousands commas — mirroring the demo's parseMoney
    (app.js:6) while staying strict: anything else still parses to NaN and is refused. */
-function numVal(v){
+function numVal(v){  // D228: strict — letters/scientific notation/malformed => NaN (refused), never reinterpreted
   let x = String(v ?? '').trim()
     .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
     .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-    .replace(/٫/g, '.').replace(/٬/g, '');
-  if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(x)) x = x.replace(/,/g, '');
-  if (/^[+-]?\d{1,3}([ \u00a0]\d{3})+(\.\d+)?$/.test(x)) x = x.replace(/[ \u00a0]/g, '');
-  return Number(x);
+    .replace(/٫/g, '.');
+  if (/^[+-]?\d{1,3}([,٬ \u00a0]\d{3})+(\.\d+)?$/.test(x)) x = x.replace(/[,٬ \u00a0]/g, '');
+  else if (/^[+-]?\d+,\d+$/.test(x)) x = x.replace(',', '.');
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(x)) return NaN;
+  const n = Number(x); return isFinite(n) ? n : NaN;
 }
 const canonOf = (list, v) => list.find(x => x.toLowerCase() === String(v).toLowerCase()) || null;  // R4: case-insensitive canonical values
 const AR_VALUES = {  // R4: Arabic value aliases -> canonical model values
@@ -782,6 +783,10 @@ function valueSingle(raw, entityLabel, entityEn){
 }
 function addSingleToQueue(result, entityLabel, entityEn){
   if (!result || !result.ok) return false;
+  /* D225: repeated queue clicks never duplicate the same single result. */
+  const _fp = JSON.stringify(result.input || {});
+  if (valuedRows.some(r => r.source === 'single' && r.ref === result.ref
+      && JSON.stringify(r.input || {}) === _fp && r.estimate === result.estimate)) return true;
   const notes = (result.notes || []).slice();
   syncOperatorFromDOM();
   valuedRows.push({ key:'single|' + result.ref + '|' + Date.now(), ref:result.ref, input:result.input,

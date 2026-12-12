@@ -10,6 +10,10 @@
 2. **مساعد ذكي للتيسيرات الضريبية** — خدمة الممولين والمستثمرين وتمكينهم من الاستفادة بحزم التيسيرات الضريبية
 3. **بوصلة القرار** — تقارير وتحليلات اقتصادية ومالية لدعم صانعي السياسات
 
+## الجهات الأربع المستهدفة
+
+مكتب الجهات الحكومية يخدم أربع جهات بالاسم: **مصلحة الضرائب العقارية** (Real Estate Taxation Authority (RTA / RETA))، **مصلحة الضرائب المصرية** (Egyptian Tax Authority (ETA))، **جهاز إدارة والتصرف في الأموال المستردة والمتحفظ عليها** (Recovered and Seized Assets Management Authority)، **الهيئة العامة للخدمات الحكومية** (General Authority for Government Services (GAGS)). المواطن يستخدم واجهة استعلام عامة بنفس المحرك، وليس مستفيدًا مستهدفًا.
+
 ## أقسام المنصة الخمسة عشر
 
 الرئيسية، مكتب الجهات الحكومية، التقييم العقاري الذكي، الإيجار الشهري المستقل، مساعد ذكي للتيسيرات الضريبية، بوصلة القرار، المختبر الإبداعي، الطروحات والإسكان، مكتب الإجراءات، حزمة المستثمر، حماية الأراضي، التغطية والأصول، المعايير المهنية، المنهجية والمصادر، حسابي. إضافة إلى صفحتين مرتبطتين: اختبار القيمة المعروفة وتوثيق واجهات برمجة التطبيقات.
@@ -120,6 +124,10 @@ A national real-estate and investment intelligence platform serving three connec
 1. **Smart Real-Estate Valuation** — innovative solutions for property valuation and price analysis
 2. **Smart Tax-Facilitation Assistant** — serving taxpayers and investors and enabling them to benefit from tax-facilitation packages
 3. **Decision Compass** — economic and financial reports and analytics supporting policymakers
+
+## The four target entities
+
+The Government Workbench serves four named entities: **Real Estate Taxation Authority (RTA / RETA)** (مصلحة الضرائب العقارية), **Egyptian Tax Authority (ETA)** (مصلحة الضرائب المصرية), **Recovered and Seized Assets Management Authority** (جهاز إدارة والتصرف في الأموال المستردة والمتحفظ عليها), and **General Authority for Government Services (GAGS)** (الهيئة العامة للخدمات الحكومية). Citizens use a public query interface running the same engine and are not a target beneficiary.
 
 ## The fifteen sections
 
