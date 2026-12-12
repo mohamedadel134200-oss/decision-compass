@@ -24,7 +24,7 @@
 
 توجد حزم خلفية منفصلة بلغة Python (FastAPI + SQLite) خارج هذا المستودع — تشمل الحسابات وتسجيل الدخول والبصمة وسوق البيع وطلبات الشراء والتنبيهات — وهي غير منشورة ولا منشّرة بعد، ولا تُدّعى هنا كوظائف عاملة.
 
-الواجهة بالعربية + 7 لغات (English, Français, Русский, 中文, 日本語, 한국어, Deutsch)، مع وضع ليلي وتكبير خط وتقليل حركة وقراءة صوتية للنتائج حيث يدعم المتصفح ذلك.
+الواجهة بالعربية + 7 لغات (English, Français, Русский, 中文, 日本語, 한국어, Deutsch)، مع وضع ليلي وتكبير خط وتقليل حركة وقراءة صوتية للنتائج حيث يدعم المتصفح ذلك. استثناء معلن: أقسام مكتب الجهات الحكومية والإيجار الشهري المستقل والمعايير المهنية بالعربية/الإنجليزية، وتظهر بالإنجليزية (مع عناوين رئيسية مترجمة وإفصاح بلغة الاختيار) في اللغات الست الأخرى بانتظار مراجعة بشرية للترجمة.
 
 ## البيانات
 
@@ -54,7 +54,7 @@
 
 ## المساعد الضريبي الموثق
 
-يعمل المساعد الضريبي داخل المتصفح على قاعدة معرفة موثقة (`kb.js`، 20 مدخلًا منسوخة من قاعدة المعرفة الخلفية) مع حاسبات المنصة المنظمة، دون أي اتصال شبكي ودون إرسال السؤال لأي جهة. الأرقام تأتي فقط من مداخل قاعدة المعرفة أو الحاسبات، وكل إجابة تعرض مرجعها القانوني ومصدرها. إذا لم توجد إجابة موثقة كافية في قاعدة المعرفة، أو كان السؤال خارج النطاق، يمتنع المساعد صراحة ويحيل إلى الحاسبات المنظمة أو بوابة مصلحة الضرائب للممولين بدل اختلاق إجابة؛ وقانون 5 لسنة 2025 مغلق ولا يُقدَّم كفرصة مفتوحة. حد الزوار 5 أسئلة في اليوم (يُحسب محليًا في المتصفح في نسخة العرض)، والإرشاد عام لا يغني عن مراجعة متخصص أو مصلحة الضرائب.
+يعمل المساعد الضريبي داخل المتصفح على قاعدة معرفة موثقة (`kb.js`، 20 مدخلًا منسوخة من قاعدة المعرفة الخلفية) مع حاسبات المنصة المنظمة، دون أي اتصال شبكي ودون إرسال السؤال لأي جهة. الأرقام تأتي فقط من مداخل قاعدة المعرفة أو الحاسبات، وكل إجابة تعرض مرجعها القانوني ومصدرها. إذا لم توجد إجابة موثقة كافية في قاعدة المعرفة، أو كان السؤال خارج النطاق، يمتنع المساعد صراحة ويحيل إلى الحاسبات المنظمة أو بوابة مصلحة الضرائب للممولين بدل اختلاق إجابة؛ وقانون 5 لسنة 2025 مغلق ولا يُقدَّم كفرصة مفتوحة. حد العرض التجريبي 5 أسئلة في اليوم في هذا المتصفح (عدّاد محلي في المتصفح؛ مسح بيانات المتصفح يعيد تعيينه، والفرض الخادمي يحتاج الخلفية غير المنشورة)، والإرشاد عام لا يغني عن مراجعة متخصص أو مصلحة الضرائب.
 
 ## البحث الآلي
 
@@ -139,7 +139,7 @@ This repository is the **public static demo**: HTML/CSS/JavaScript with `data.js
 
 Separate Python backend packages (FastAPI + SQLite) exist outside this repository — including accounts, login, fingerprint/passkey, the sale market, purchase requests and alerts — and are not published or deployed yet; they are not claimed here as working functions.
 
-The interface runs in Arabic + 7 languages (English, Français, Русский, 中文, 日本語, 한국어, Deutsch), with night mode, font enlargement, reduced motion and read-aloud results where the browser supports them.
+The interface runs in Arabic + 7 languages (English, Français, Русский, 中文, 日本語, 한국어, Deutsch), with night mode, font enlargement, reduced motion and read-aloud results where the browser supports them. Stated exception: the Government Workbench, independent Monthly Rent and Professional Standards sections are in Arabic/English and appear in English (with translated main headings and a disclosure in the chosen language) in the other six languages pending human translation review.
 
 ## Data
 
@@ -169,7 +169,7 @@ A valuation shows a price range, comparables, a confidence indicator, and a "Why
 
 ## Documented tax assistant
 
-The tax assistant runs in the browser over a documented knowledge base (`kb.js`, 20 entries copied from the backend knowledge base) plus the platform's structured calculators, with no network call and no question sent anywhere. Figures come only from knowledge-base entries or the calculators, and every answer shows its legal reference and source. If no sufficiently documented answer exists in the knowledge base, or the question is out of scope, the assistant abstains explicitly and refers to the structured calculators or the Tax Authority taxpayer portal instead of inventing an answer; Law 5 of 2025 is closed and is never presented as an open opportunity. Visitors are limited to 5 questions per day (counted locally in the browser in this demo), and the guidance is general and does not replace a specialist or the Tax Authority.
+The tax assistant runs in the browser over a documented knowledge base (`kb.js`, 20 entries copied from the backend knowledge base) plus the platform's structured calculators, with no network call and no question sent anywhere. Figures come only from knowledge-base entries or the calculators, and every answer shows its legal reference and source. If no sufficiently documented answer exists in the knowledge base, or the question is out of scope, the assistant abstains explicitly and refers to the structured calculators or the Tax Authority taxpayer portal instead of inventing an answer; Law 5 of 2025 is closed and is never presented as an open opportunity. Demo cap: 5 questions per day in this browser (a browser-local counter; clearing browser data resets it, and server enforcement requires the undeployed backend), and the guidance is general and does not replace a specialist or the Tax Authority.
 
 ## Auto-collect
 

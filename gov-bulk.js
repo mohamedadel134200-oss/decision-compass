@@ -14,10 +14,13 @@
      - rounding         <- app.js: fmt = Math.round(n).toLocaleString(...)
      - validation       <- app.js valuation submit handler: area 20-2000;
                            installment years 1-30 + down >0-100 when not
-                           Cash; beds/baths: non-integers and NEGATIVES
-                           refused (prototype rule, stricter than the demo
-                           for negatives — see SPEC §4); integers >20
-                           clamped to 20 with a note, as in the demo.
+                           Cash; beds/baths: whole numbers 0-20 only —
+                           fractional, negative or >20 refused with the
+                           entered value stated (D255, no silent clamp).
+                           Arabic district labels resolve to the canonical
+                           district of the same city (D253); files over
+                           5,000 data rows are refused before valuation
+                           with split guidance (D256).
    - reviews          <- keyed by row (file name + ref + data-row index) so
                            duplicate referenceIds can never overwrite each
                            other, and a stored decision is restored only
@@ -105,7 +108,7 @@ const STR = {
     restored:'استُعيدت نتائج التشغيل السابق — الملف: ',
     operatorLabel:'اسم المشغّل (يُسجَّل في سجل التدقيق)', operatorPh:'مثال: مراجع مصلحة الضرائب العقارية',
     csvLabel:'ملف CSV — الأعمدة: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice (تُقبل الترويسات العربية أيضًا)',
-    csvHelp:'المدينة والمساحة إلزاميتان. المدن المغطاة 12 مدينة فقط. المساحة 20–2000 م². الحي والكمبوند اختياريان؛ النوع والتشطيب والغرف والحمامات لها افتراضيات موثقة (Apartment / Fully Finished / 3 / 2). تُقبل أسماء المدن العربية والأرقام العربية المشرقية. الصفوف غير الصالحة تُرفض بسبب معلن ولا يُختلق لها رقم.',
+    csvHelp:'المدينة والمساحة إلزاميتان. المدن المغطاة 12 مدينة فقط. المساحة 20–2000 م²، والغرف والحمامات أعداد صحيحة بين 0 و20. الحد الأقصى 5,000 صف بيانات في الملف الواحد؛ قسّم القوائم الأكبر إلى ملفات أصغر. الحي والكمبوند اختياريان؛ النوع والتشطيب والغرف والحمامات لها افتراضيات موثقة (Apartment / Fully Finished / 3 / 2). تُقبل أسماء المدن والأحياء العربية والأرقام العربية المشرقية. الصفوف غير الصالحة تُرفض بسبب معلن ولا يُختلق لها رقم.',
     resultsH:'النتائج', refusedH:'الصفوف المرفوضة', auditNote:'كل حدث يُسجَّل بالمشغّل والوقت والإجراء والمرجع، ويُحفظ في localStorage في هذا النموذج الأولي. لا يُرسَل شيء إلى أي خادم. السجل إلحاقي فقط — لا يوجد زر لمسحه في الواجهة (قرار حوكمة، 12 ديسمبر 2026).',
     limitsH:'حدود معلنة', limit2:'التقييم استرشادي — أداة مساعدة للمختصين ولجان التقييم، وليس بديلًا عن التقييم البشري المعتمد (نص الدليل الرسمي RE-01).',
     limit3:'التغطية: 12 مدينة فقط. الجيزة عينة رقيقة (n=3). خارج التغطية = رفض مسبّب، لا رقم.',
@@ -124,7 +127,7 @@ const STR = {
     restored:'Restored the previous run — file: ',
     operatorLabel:'Operator name (recorded in the audit trail)', operatorPh:'Example: Real Estate Taxation Authority reviewer',
     csvLabel:'CSV file — columns: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice (Arabic headers also accepted)',
-    csvHelp:'City and area are required. Only 12 covered cities. Area 20–2000 m². District and compound are optional; type, finishing, bedrooms and bathrooms have documented defaults (Apartment / Fully Finished / 3 / 2). Arabic city names and Arabic-Indic digits are accepted. Invalid rows are refused with a stated reason; no number is invented.',
+    csvHelp:'City and area are required. Only 12 covered cities. Area 20–2000 m²; bedrooms and bathrooms are whole numbers 0–20. Cap: 5,000 data rows per file; split larger lists into smaller files. District and compound are optional; type, finishing, bedrooms and bathrooms have documented defaults (Apartment / Fully Finished / 3 / 2). Arabic city and district names and Arabic-Indic digits are accepted. Invalid rows are refused with a stated reason; no number is invented.',
     resultsH:'Results', refusedH:'Refused rows', auditNote:'Every event is recorded with operator, time, action and reference, and stored in localStorage in this prototype. Nothing is sent to any server. The trail is append-only — there is no clear control in the UI (governance decision, 12 Dec 2026).',
     limitsH:'Stated limits', limit2:'Valuation is indicative — a support tool for specialists and valuation committees, not a replacement for an approved human valuation (RE-01 official guide).',
     limit3:'Coverage: 12 cities only. Giza is a thin sample (n=3). Outside coverage = refusal with a stated reason, no number.',
@@ -249,6 +252,38 @@ function canonCity(v){
   for (const [en, ar] of Object.entries(BDATA.city_ar || {})) if (ar === v) return en;
   return null;
 }
+const MAX_BULK_ROWS = 5000;  // D256: disclosed per-file cap, refused before valuation
+/* D253: Arabic district labels -> canonical district of the SAME city only.
+   Labels come from BDATA.districts_by_city entries whose English name is a
+   canonical district of this city, plus the displayed Arabic label
+   (districtAr) of each canonical district. Matching is exact first, then
+   Arabic-normalised (diacritics/tatweel stripped, إ/أ/آ->ا, ة->ه, ى->ي,
+   whitespace collapsed). A district of another city never resolves. */
+function normAr(s){ return String(s ?? '')
+  .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  .replace(/[إأآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+  .replace(/\s+/g, ' ').trim().toLowerCase(); }
+const _districtLabelCache = {};
+function resolveDistrict(city, district){
+  const list = (BDATA && BDATA.options[city] && BDATA.options[city].districts) || [];
+  const dc = canonOf(list, district); if (dc) return dc;
+  if (!_districtLabelCache[city]){
+    const exact = {}, norm = {};
+    for (const d of list){
+      const labels = [];
+      for (const lst of Object.values(BDATA.districts_by_city || {}))
+        for (const x of (lst || [])) if (x && x.en === d && x.ar) labels.push(x.ar);
+      try { if (typeof districtAr === 'function') labels.push(districtAr(d)); } catch(e){}
+      for (const l of labels){
+        if (l && !(l in exact)) exact[l] = d;
+        const nl = normAr(l); if (nl && !(nl in norm)) norm[nl] = d;
+      }
+    }
+    _districtLabelCache[city] = { exact, norm };
+  }
+  const cache = _districtLabelCache[city];
+  return cache.exact[district] || cache.norm[normAr(district)] || null;
+}
 function headerIndex(header){
   const idx = {};
   header.forEach((h, i) => {
@@ -277,14 +312,8 @@ function validateRow(raw, idx){
   if (district === 'غير محدد') district = '';  // A-2: the demo's own default district — same as empty
   if (!district) notes.push(bi('الحي فارغ/غير محدد — استُخدم الافتراضي: غير محدد.', 'District empty/unspecified — default used: unspecified.'));
   if (district && BDATA.options[city]){
-    const dc = canonOf(BDATA.options[city].districts, district);
+    const dc = resolveDistrict(city, district);  // D253: English or Arabic label, same city only
     if (dc) district = dc;
-    else {  // R4: Arabic district name -> canonical English, only if that district is in this city's list
-      for (const list of Object.values(BDATA.districts_by_city || {})){
-        const hit = (list || []).find(d => d.ar === district && BDATA.options[city].districts.includes(d.en));
-        if (hit){ district = hit.en; break; }
-      }
-    }
   }
   if (district && !(BDATA.options[city] && BDATA.options[city].districts.includes(district)))
     return refuse(bi('حي غير معروف في هذه المدينة: ', 'Unknown district for this city: '), district);
@@ -342,13 +371,14 @@ function validateRow(raw, idx){
   const area = numVal(raw.areasqm);
   if (raw.areasqm === '' || raw.areasqm === undefined || !isFinite(area)) return refuse(bi('المساحة مفقودة أو غير رقمية (المُدخل: ', 'Area missing or not numeric (entered: '), (String(raw.areasqm ?? '').trim() || (lang === 'ar' ? 'فارغ' : 'empty')) + ')');
   if (!(area >= 20 && area <= 2000)) return refuse(bi('مساحة خارج النطاق المسموح 20–2000 م²: ', 'Area outside the allowed 20–2000 m² range: '), raw.areasqm);
-  // beds / baths — empty = defaults 3 / 2 (data.json num_defaults); integers 0–20, clamped like the demo
+  // beds / baths — empty = defaults 3 / 2 (data.json num_defaults);
+  // D255: whole numbers 0-20 only; fractional/negative/>20 refused with the
+  // entered value stated, never clamped silently.
   const bb = (v, def, nameAr, nameEn) => {
     if (v === '' || v === undefined) { notes.push(bi(nameAr + ' فارغ — استُخدم الافتراضي: ' + def + '.', nameEn + ' empty — default used: ' + def + '.')); return def; }
     const n = numVal(v);
-    if (!isFinite(n) || !Number.isInteger(n)) return { err: bi(nameAr + ' يجب أن يكون عددًا صحيحًا: ' + v, nameEn + ' must be an integer: ' + v) };
-    if (n < 0) return { err: bi(nameAr + ' لا يمكن أن يكون سالبًا: ' + v, nameEn + ' cannot be negative: ' + v) };
-    if (n > 20){ notes.push(bi(nameAr + ' قُيّد إلى 20 (كما في المنصة): ' + v + ' → 20.', nameEn + ' clamped to 20 (as in the demo): ' + v + ' → 20.')); return 20; }
+    if (!isFinite(n) || !Number.isInteger(n) || n < 0 || n > 20)
+      return { err: bi(nameAr + ' يجب أن يكون عددًا صحيحًا بين 0 و20 (المُدخل: ' + v + ').', nameEn + ' must be a whole number between 0 and 20 (entered: ' + v + ').') };
     return n;
   };
   const beds = bb(raw.bedrooms, 3, 'الغرف', 'Bedrooms');
@@ -440,15 +470,51 @@ function saveResults(){
   try { localStorage.setItem('dc-gov-bulk-results-v1', JSON.stringify({ fileName: runFileName, runAt, valuedRows, refusedRows, duplicateRefs })); }
   catch(e){ storageWarn(); }
 }
-function sanitizeStoredRow(r){  // D209: strict types; stored low/high/ppsqm/askingDev never trusted
+/* D257: a restored row is never trusted. Every stored input field is
+   validated with the live-validator bounds and the estimate/range/ppsqm/
+   deviation/reliability are recomputed from the stored input through the
+   same model. Invalid fields discard the row; a stored estimate that does
+   not match the recomputation downgrades any approved/flagged status to
+   pending with a bilingual note — it never displays/exports as approved. */
+const FINISHING_OK = ['Fully Finished','Super Lux','Semi-Finished','Core & Shell'];
+function validateStoredInput(inp){
   const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
-  if (!r || typeof r !== 'object' || !r.input || typeof r.input !== 'object') return null;
-  const inp = r.input, est = num(r.estimate);
-  if (typeof r.ref !== 'string' || !r.ref) return null;
+  if (!inp || typeof inp !== 'object' || Array.isArray(inp)) return null;
   if (typeof inp.city !== 'string' || !COVERED_CITIES.includes(inp.city)) return null;
   if (typeof inp.propertyType !== 'string' || !MODEL_TYPES.includes(inp.propertyType)) return null;
+  const district = typeof inp.district === 'string' ? inp.district : null;
+  if (district === null) return null;
+  if (district && BDATA && BDATA.options[inp.city] && !BDATA.options[inp.city].districts.includes(district)) return null;
+  if (typeof inp.compound !== 'string') return null;
+  if (!FINISHING_OK.includes(inp.finishingStatus)) return null;
+  if (!['Cash','Installment'].includes(inp.paymentMethod)) return null;
+  const years = num(inp.installmentYears), down = num(inp.downPaymentPercent);
+  if (years === null || down === null || years < 0 || years > 30 || down < 0 || down > 100) return null;
+  if (inp.paymentMethod !== 'Cash' && (!(years >= 1 && years <= 30) || !(down > 0 && down <= 100))) return null;
   const area = num(inp.areaSqm);
-  if (est === null || est <= 0 || area === null || area < 20 || area > 2000) return null;
+  if (area === null || area < 20 || area > 2000) return null;
+  const beds = (inp.bedrooms === null || inp.bedrooms === undefined) ? 3 : num(inp.bedrooms);
+  const baths = (inp.bathrooms === null || inp.bathrooms === undefined) ? 2 : num(inp.bathrooms);
+  if (beds === null || baths === null || !Number.isInteger(beds) || !Number.isInteger(baths)
+      || beds < 0 || beds > 20 || baths < 0 || baths > 20) return null;
+  const asking = (inp.askingPrice === null || inp.askingPrice === undefined) ? null : num(inp.askingPrice);
+  if (inp.askingPrice !== null && inp.askingPrice !== undefined && (asking === null || asking <= 0)) return null;
+  return { city: inp.city, district, compound: inp.compound, propertyType: inp.propertyType,
+    finishingStatus: inp.finishingStatus, paymentMethod: inp.paymentMethod,
+    installmentYears: years, downPaymentPercent: down, areaSqm: area,
+    bedrooms: beds, bathrooms: baths, askingPrice: asking };
+}
+function recomputeStored(inp){  // shared with apply.js gov-single restore (D257)
+  if (!BMODEL || !BDATA) return null;
+  const v = validateStoredInput(inp); if (!v) return null;
+  const res = valueRow(v);
+  return { input: v, ...res, reliability: reliability(v.city),
+    askingDev: v.askingPrice !== null ? ((v.askingPrice - res.estimate) / res.estimate * 100) : null };
+}
+function sanitizeStoredRow(r){
+  const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+  if (!r || typeof r !== 'object' || !r.input || typeof r.input !== 'object') return null;
+  if (typeof r.ref !== 'string' || !r.ref) return null;
   if (!['pending','approved','flagged'].includes(r.status)) return null;
   if (!Array.isArray(r.notes)) return null;
   const notes = [];
@@ -457,23 +523,20 @@ function sanitizeStoredRow(r){  // D209: strict types; stored low/high/ppsqm/ask
     else if (n && typeof n === 'object' && typeof n.ar === 'string' && typeof n.en === 'string') notes.push({ ar:n.ar, en:n.en });
     else return null;
   }
-  const asking = (inp.askingPrice === null || inp.askingPrice === undefined) ? null : num(inp.askingPrice);
-  if (inp.askingPrice !== null && inp.askingPrice !== undefined && (asking === null || asking <= 0)) return null;
-  const q = (BMODEL && typeof BMODEL.range_relative_q === 'number') ? BMODEL.range_relative_q : 0.5128;
-  const relN = (r.reliability && typeof r.reliability === 'object') ? num(r.reliability.n) : null;
+  const rec = recomputeStored(r.input);  // null when model not ready or any field invalid
+  if (!rec) return null;
+  const storedEst = num(r.estimate);
+  let status = r.status, flagReason = typeof r.flagReason === 'string' ? r.flagReason : '';
+  if (storedEst === null || Math.abs(Math.round(storedEst) - rec.estimate) > 1){
+    if (status !== 'pending'){ status = 'pending'; flagReason = ''; }
+    notes.push({ ar:'تنبيه استعادة: التقدير المحفوظ لم يطابق إعادة الحساب من المدخلات المحفوظة، فاستُبدل بالقيمة المعاد حسابها وأُعيدت حالة المراجعة إلى «بانتظار المراجعة».',
+                 en:'Restore notice: the stored estimate did not match recomputation from the stored inputs, so it was replaced by the recomputed value and review status was reset to pending.' });
+  }
   const str = v => (typeof v === 'string' ? v : '');
-  return { key: str(r.key) || ('stored|' + r.ref), ref: r.ref,
-    input: { city: inp.city, district: str(inp.district), compound: str(inp.compound),
-      propertyType: inp.propertyType, finishingStatus: str(inp.finishingStatus) || 'Fully Finished',
-      paymentMethod: str(inp.paymentMethod) || 'Cash',
-      installmentYears: num(inp.installmentYears) ?? 0, downPaymentPercent: num(inp.downPaymentPercent) ?? 0,
-      areaSqm: area, bedrooms: num(inp.bedrooms) ?? 3, bathrooms: num(inp.bathrooms) ?? 2, askingPrice: asking },
-    estimate: Math.round(est),
-    low: Math.round(Math.max(est * (1 - q), est * 0.02)), high: Math.round(est * (1 + q)),
-    ppsqm: Math.round(est / area),
-    reliability: { n: relN === null ? 0 : relN, thin: relN === null ? true : relN < 20 },
-    notes, status: r.status, flagReason: str(r.flagReason),
-    askingDev: asking !== null ? ((asking - est) / est * 100) : null,
+  return { key: str(r.key) || ('stored|' + r.ref), ref: r.ref, input: rec.input,
+    estimate: rec.estimate, low: rec.low, high: rec.high, ppsqm: rec.ppsqm,
+    reliability: rec.reliability, notes, status, flagReason,
+    askingDev: rec.askingDev,
     source: r.source === 'single' ? 'single' : 'bulk',
     entity: str(r.entity), entityEn: str(r.entityEn), operator: str(r.operator),
     runAt: str(r.runAt), sourceFile: str(r.sourceFile) };
@@ -500,7 +563,7 @@ function loadResults(){
   } catch(e){ return false; }
 }
 function saveOperator(){
-  try { localStorage.setItem('dc-gov-bulk-operator-v1', operatorName); } catch(e){}
+  try { localStorage.setItem('dc-gov-bulk-operator-v1', operatorName); } catch(e){ storageWarn(); }
 }
 function loadOperator(){
   try { operatorName = localStorage.getItem('dc-gov-bulk-operator-v1') || ''; } catch(e){ operatorName = ''; }
@@ -533,6 +596,10 @@ function runCSV(text, fileName){
   const dataRows = parsed.slice(1);
   if (!dataRows.length){ rejectRun('الملف يحتوي على الترويسة فقط — لا صفوف بيانات للتقييم.',
     'File contains only the header row — no data rows to value.', 'Header-only file (0 data rows).'); return; }
+  if (dataRows.length > MAX_BULK_ROWS){ rejectRun(  // D256: cap refused before any valuation
+    'الملف يحتوي على ' + dataRows.length + ' صف بيانات، والحد الأقصى المعلن هو 5,000 صف في الملف الواحد — رُفض الملف قبل التقييم. قسّم القائمة إلى ملفات لا يتجاوز كل منها 5,000 صف وارفعها تباعًا.',
+    'File contains ' + dataRows.length + ' data rows; the disclosed cap is 5,000 rows per file — refused before valuation. Split the list into files of at most 5,000 rows and upload them in turn.',
+    'File refused: ' + dataRows.length + ' data rows exceed the disclosed 5,000-row per-file cap.'); return; }
   // Valid file: now replace prior bulk rows only (D217).
   valuedRows = keptSingles.slice(); refusedRows = []; duplicateRefs = [];
   runFileName = fileName || ''; runAt = new Date().toISOString(); lastRunState = 'ok';
@@ -669,7 +736,7 @@ function bindUI(){
   const _af = document.getElementById('govAuditFilter');
   if (_af) _af.addEventListener('input', renderAudit);
   const _be = document.getElementById('govBulkEntity');
-  if (_be) _be.addEventListener('change', () => { try { localStorage.setItem('dc-gov-bulk-entity-v1', _be.value); } catch(e){} });
+  if (_be) _be.addEventListener('change', () => { try { localStorage.setItem('dc-gov-bulk-entity-v1', _be.value); } catch(e){ storageWarn(); } });
   const _up = document.getElementById('govBulkUpload');
   if (_up) _up.addEventListener('change', () => {
     const fn = document.getElementById('govBulkFileName');
@@ -727,13 +794,12 @@ function bindUI(){
   document.getElementById('govFlagCancel').addEventListener('click', () => { const _fi = flagTarget ? valuedRows.indexOf(flagTarget) : -1; flagTarget = null; document.getElementById('govFlagBox').style.display = 'none'; const _fb = document.querySelector('#govBulkResults button[data-act="flag"][data-i="' + _fi + '"]'); if (_fb) _fb.focus(); });
   document.getElementById('govExportCsv').addEventListener('click', () => {
     if (!valuedRows.length && !refusedRows.length){ setStatus({ ar:'لا نتائج للتنزيل.', en:'No results to download.' }); return; }
-    valuedRows = valuedRows.map(r => sanitizeStoredRow(r) || r);  // D209: range recomputed before export
+    valuedRows = valuedRows.map(r => sanitizeStoredRow(r)).filter(Boolean);  // D257: recomputed from inputs before export; invalid rows never export
     // A-7: one exportable record — valued rows AND refused rows (with reasons),
     // plus asking price + asking deviation for valued rows. rowKind tells them apart.
     const head = 'referenceId,rowKind,sourceKind,entity,entityEn,operator,runAtCairo,sourceFile,city,district,compound,propertyType,finishingStatus,paymentMethod,installmentYears,downPaymentPercent,areaSqm,bedrooms,bathrooms,askingPriceEGP,askingDeviationPct,estimateEGP,lowEGP,highEGP,ppsqmEGP,reliability,status,flagReason,notes,refusalReason\n';  // D218 provenance columns
-    const q = v => { let s = String(v ?? '');
-      const stripped = s.replace(/^[\s\u00a0]+/, '');
-      if (/^[=+\-@|%\t\r]/.test(stripped)) s = "'" + stripped;  // R3+R4: neutralize formula injection incl. |, % and whitespace-prefixed triggers
+    const q = v => { let s = String(v ?? '').replace(/[\u202A-\u202E\u2066-\u2069]/g, '');  // D258: same guard as atlas/known-value CSVs
+      if (/^[\s\u0000-\u001F\u007F]*[=+\-@|%\uFF1D\uFF0B\uFF0D\uFF20\uFF5C\uFF05]/.test(s)) s = "'" + s;
       return '"' + s.replace(/"/g, '""') + '"'; };
     const valued = valuedRows.map(r => [r.ref, 'valued', r.source || 'bulk', r.entity || '', r.entityEn || '', r.operator || operatorName || '', r.runAt ? cairoStamp(r.runAt) : '', r.sourceFile || '', r.input.city, r.input.district, r.input.compound, r.input.propertyType, r.input.finishingStatus, r.input.paymentMethod, r.input.installmentYears, r.input.downPaymentPercent, r.input.areaSqm, r.input.bedrooms, r.input.bathrooms, r.input.askingPrice ?? '', r.askingDev !== null ? r.askingDev.toFixed(1) : '', r.estimate, r.low, r.high, r.ppsqm, reliabilityLabel(r.reliability), r.status, r.flagReason, r.notes.map(biText).join(' '), ''].map(q).join(','));
     const refused = refusedRows.map(r => [r.ref, 'refused', 'bulk', r.entity || '', r.entityEn || '', r.operator || operatorName || '', r.runAt ? cairoStamp(r.runAt) : '', r.sourceFile || '', r.input.city || '', r.input.district || '', r.input.compound || '', r.input.propertytype || '', r.input.finishingstatus || '', r.input.paymentmethod || '', r.input.installmentyears || '', r.input.downpaymentpercent || '', r.input.areasqm || '', r.input.bedrooms || '', r.input.bathrooms || '', r.input.askingprice || '', '', '', '', '', '', '', '', '', '', biText(r.reason)].map(q).join(','));  // R4: refused rows export their full original input, not blanks
@@ -834,27 +900,43 @@ function refreshChrome(){  // D219: kept bulk/audit panels re-labelled on every 
   if (lastStatus) setStatus(lastStatus);
   renderAll({ keepFlag:true }); renderAudit();
 }
-window.DCGovBulk = { valueSingle, addSingleToQueue, refreshChrome,
+window.DCGovBulk = { valueSingle, addSingleToQueue, refreshChrome, recomputeStored, resolveDistrict, maxBulkRows: MAX_BULK_ROWS,
   setBulkEntity: i => { const be = document.getElementById('govBulkEntity');
-    if (be && be.options[i]){ be.value = String(i); try { localStorage.setItem('dc-gov-bulk-entity-v1', String(i)); } catch(e){} } },
+    if (be && be.options[i]){ be.value = String(i); try { localStorage.setItem('dc-gov-bulk-entity-v1', String(i)); } catch(e){ storageWarn(); } } },
   ready: () => !!(BMODEL && BDATA) };
+
+/* D259: the account clear-local action removes gov operational keys; mirror
+   that in memory so the queue/single/operator do not linger on screen. The
+   audit trail is retained for integrity and stays exportable. */
+document.addEventListener('dc:clear-local', () => {
+  valuedRows = []; refusedRows = []; duplicateRefs = []; operatorName = '';
+  runFileName = ''; runAt = ''; lastRunState = 'none'; lastStatus = null; flagTarget = null;
+  ['govOperator','govOperatorSingle'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  const rn = document.getElementById('govRestoreNote'); if (rn) rn.textContent = '';
+  renderAll(); renderAudit();
+});
 
 /* ------------------------------------------------------------------ boot */
 function boot(){
   bindUI(); loadAudit(); loadOperator(); applyStrings();
   try { const be = document.getElementById('govBulkEntity'); const savedEnt = localStorage.getItem('dc-gov-bulk-entity-v1');
     if (be && savedEnt !== null && be.options[+savedEnt]) be.value = savedEnt; } catch(e){}
-  if (loadResults()){ renderAll(); const rn = document.getElementById('govRestoreNote');
-    const singles = valuedRows.filter(r => r.source === 'single').length;
-    if (rn) rn.textContent = t('restored') + (runFileName || '—') + (runAt ? ' — ' + cairoStamp(runAt) : '') + '.'
-      + (singles ? (lang === 'ar' ? ' منها ' + singles + ' صف فردي محفوظ.' : ' Including ' + singles + ' preserved single row(s).') : '')
-      + (lang === 'ar' ? ' أُعيد حساب النطاقات من التقدير عند الاستعادة.' : ' Ranges were recomputed from the estimate on restore.'); }
+  let _restored = false;
+  const doRestore = () => {  // D257: restore only once recomputation is possible
+    if (_restored) return; _restored = true;
+    if (loadResults()){ renderAll(); const rn = document.getElementById('govRestoreNote');
+      const singles = valuedRows.filter(r => r.source === 'single').length;
+      if (rn) rn.textContent = t('restored') + (runFileName || '—') + (runAt ? ' — ' + cairoStamp(runAt) : '') + '.'
+        + (singles ? (lang === 'ar' ? ' منها ' + singles + ' صف فردي محفوظ.' : ' Including ' + singles + ' preserved single row(s).') : '')
+        + (lang === 'ar' ? ' أُعيد حساب التقديرات والنطاقات من المدخلات المحفوظة عند الاستعادة.' : ' Estimates and ranges were recomputed from the stored inputs on restore.'); }
+  };
+  if (typeof DATA !== 'undefined' && DATA && typeof MODEL !== 'undefined' && MODEL){ BDATA = DATA; BMODEL = MODEL; doRestore(); }
   refreshChrome();
   let tries = 0;
   const wait = () => { tries++;
     if (typeof DATA !== 'undefined' && DATA && typeof MODEL !== 'undefined' && MODEL){
       BDATA = DATA; BMODEL = MODEL;
-      // D209: once data is in, reliability is re-derived from the city sample.
+      doRestore();  // D257: recompute-on-restore
       valuedRows.forEach(r => { r.reliability = reliability(r.input.city); });
       if (valuedRows.length) renderAll({ keepFlag:true });
       setStatus({ ar:'تم تحميل النموذج والبيانات. ' + STR.ar.modelNote, en:'Model and data loaded. ' + STR.en.modelNote });
