@@ -120,7 +120,7 @@ const GOV_GUIDES=[  // D220: one practical guided example per entity (illustrati
   ar:'مثال موجَّه لمصلحة الضرائب المصرية (بيانات توضيحية): قيمة مصرّح بها 12,000,000 جنيه لوحدة 120 م² بالقاهرة الجديدة. المنصة لا تحسب أي ضريبة؛ راجع شارة الانحراف (داخل/أعلى/أقل من النطاق) وعلّم الصف للمراجعة البشرية عند الحاجة.',
   en:'Guided example for the Egyptian Tax Authority (illustrative data): declared value 12,000,000 EGP for a 120 m² New Cairo unit. The platform computes no tax; check the deviation pill (inside/above/below range) and flag for human review if needed.'},
  {ref:'GUIDE-ASSET',city:'Giza',district:'',area:100,beds:2,baths:1,asking:'',
-  ar:'مثال موجَّه لجهاز الأموال المستردة والمتحفظ عليها (بيانات توضيحية): أصل بالجيزة 100 م² — عينة رقيقة (n=3) موسومة. المباني/الأراضي/الصناعي بلا بيانات كافية وتُحال إلى تقييم ميداني؛ للمحفظة الكاملة استخدم التقييم الجماعي.',
+  ar:'مثال موجَّه لجهاز إدارة والتصرف في الأموال المستردة والمتحفظ عليها (بيانات توضيحية): أصل بالجيزة 100 م² — عينة رقيقة (n=3) موسومة. المباني/الأراضي/الصناعي بلا بيانات كافية وتُحال إلى تقييم ميداني؛ للمحفظة الكاملة استخدم التقييم الجماعي.',
   en:'Guided example for the Recovered and Seized Assets Management Authority (illustrative data): Giza asset, 100 m² — thin sample (n=3) flagged. Buildings/land/industrial lack data and are referred to field valuation; use bulk valuation for a full portfolio.'},
  {ref:'GUIDE-GAGS',city:'New Capital',district:'',area:130,beds:3,baths:2,asking:11000000,
   ar:'مثال موجَّه للهيئة العامة للخدمات الحكومية (بيانات توضيحية): أصل حكومي بالعاصمة الإدارية 130 م² بسعر 11,000,000 جنيه قبل التصرف. راجع الانحراف والموثوقية، ثم أضفه إلى قائمة المراجعة؛ للمحفظة استخدم التقييم الجماعي مع اختيار الجهة.',
@@ -134,50 +134,60 @@ function persistGovSingle(){try{localStorage.setItem('dc-gov-single-v1',JSON.str
  {form:govSingle,last:govSingleLast,stale:govSingleStale,snapshot:govSingleSnapshot}));}catch(e){}}
 function sanitizeGovSingleForm(f){  // D249: field-by-field, like A/B + bulk sanitizers
  if(!f||typeof f!=='object'||Array.isArray(f))return null;
- const str=v=>(typeof v==='string'?v:(typeof v==='number'&&isFinite(v)?String(v):''));
+ const str=v=>(typeof v==='string'?v.slice(0,300):(typeof v==='number'&&isFinite(v)?String(v):'')); /* D348 */
  const cities=govCities();
  return {entity:(Number.isInteger(f.entity)&&f.entity>=0&&f.entity<ENTITIES.length)?f.entity:0,
   ref:str(f.ref),city:cities.includes(f.city)?f.city:'New Cairo',
-  district:typeof f.district==='string'?f.district:'',compound:str(f.compound),
+  district:typeof f.district==='string'?f.district.slice(0,200):'',compound:str(f.compound).slice(0,200),
   ptype:GOV_TYPES.some(([v])=>v===f.ptype)?f.ptype:'Apartment',
   finishing:['Fully Finished','Super Lux','Semi-Finished','Core & Shell'].includes(f.finishing)?f.finishing:'Fully Finished',
-  payment:f.payment==='Installment'?'Installment':'Cash',
+  payment:({Installment:'Installment',Installments:'Installment','Cash or Installment':'Cash or Installment','Cash or Installments':'Cash or Installment'}[f.payment]||'Cash'),  // D281 canonical
   years:str(f.years),down:str(f.down),area:str(f.area),beds:str(f.beds),baths:str(f.baths),asking:str(f.asking)};}
 function sanitizeGovSingleLast(r){  // D249: strict shape; stored range/ppsqm/deviation never trusted
  const num=v=>(typeof v==='number'&&isFinite(v))?v:null;
- const str=v=>(typeof v==='string'?v:'');
+ const str=v=>(typeof v==='string'?v.slice(0,300):''); /* D348 */
  if(!r||typeof r!=='object'||Array.isArray(r)||r.ok!==true)return null;
- if(typeof r.ref!=='string'||!r.ref)return null;
+ if(typeof r.ref!=='string'||!r.ref||r.ref.length>200)return null; /* D348 */
  const est=num(r.estimate);if(est===null||est<=0)return null;
  const inp=r.input;if(!inp||typeof inp!=='object'||Array.isArray(inp))return null;
  if(typeof inp.city!=='string'||!govCities().includes(inp.city))return null;
  if(typeof inp.propertyType!=='string'||!GOV_TYPES.some(([v])=>v===inp.propertyType))return null;
  const area=num(inp.areaSqm);if(area===null||area<20||area>2000)return null;
- if(!Array.isArray(r.notes))return null;
+ if(!Array.isArray(r.notes))return null; /* D348/D379: over-cap notes truncate below, never wholesale-reject */
  const notes=[];
- for(const n of r.notes){
-  if(typeof n==='string')notes.push(n);
-  else if(n&&typeof n==='object'&&typeof n.ar==='string'&&typeof n.en==='string')notes.push({ar:n.ar,en:n.en});
+ for(const n of r.notes.slice(0,50)){
+  if(typeof n==='string'){if(n.length>2000)return null;notes.push(n);}
+  else if(n&&typeof n==='object'&&typeof n.ar==='string'&&typeof n.en==='string'){
+   const o={};for(const k of ['ar','en','fr','ru','zh','ja','ko','de'])
+    if(typeof n[k]==='string'){if(n[k].length>2000)return null;o[k]=n[k];}
+   notes.push(o);}
   else return null;}
+ const _hasSat=notes.some(n=>/تشبّع|saturation/i.test(typeof n==='string'?n:(n.ar||'')+(n.en||'')));
+ if(notes.length>( _hasSat?50:49))notes.length=_hasSat?50:49; /* D379 */
+ if(!_hasSat)
+  notes.push((typeof window!=='undefined'&&window.dcAreaModelNoteTexts)?Object.assign({},window.dcAreaModelNoteTexts)
+   :{ar:'تنبيه نموذج: نموذج شجري — قد يثبت التقدير عند المساحات الكبيرة (تشبّع) بدل الزيادة المنتظمة؛ لا يُقرأ سعر المتر عندها كسعر خطي.',
+     en:'Model note: a tree model — the estimate can stay flat at large areas (saturation) instead of rising steadily; the per-m² figure there is not a linear price.'}); /* D336 */
  const asking=(inp.askingPrice===null||inp.askingPrice===undefined)?null:num(inp.askingPrice);
  if(inp.askingPrice!==null&&inp.askingPrice!==undefined&&(asking===null||asking<=0))return null;
  const beds=(inp.bedrooms===null||inp.bedrooms===undefined)?3:num(inp.bedrooms);
  const baths=(inp.bathrooms===null||inp.bathrooms===undefined)?2:num(inp.bathrooms);
  if(beds===null||baths===null||!Number.isInteger(beds)||!Number.isInteger(baths)||beds<0||beds>20||baths<0||baths>20)return null;
  /* D257: every stored field bounded like the live validator */
- if(typeof inp.district!=='string'||typeof inp.compound!=='string')return null;
+ if(typeof inp.district!=='string'||inp.district.length>200||typeof inp.compound!=='string'||inp.compound.length>200)return null; /* D348 */
  if(!['Fully Finished','Super Lux','Semi-Finished','Core & Shell'].includes(inp.finishingStatus))return null;
- if(!['Cash','Installment'].includes(inp.paymentMethod))return null;
+ const _payC={Cash:'Cash',Installment:'Installment',Installments:'Installment','Cash or Installment':'Cash or Installment','Cash or Installments':'Cash or Installment'}[inp.paymentMethod];
+ if(!_payC)return null;  // D275 legacy spellings restore canonicalised
  const yrs=num(inp.installmentYears),dwn=num(inp.downPaymentPercent);
  if(yrs===null||dwn===null||yrs<0||yrs>30||dwn<0||dwn>100)return null;
- if(inp.paymentMethod!=='Cash'&&(!(yrs>=1&&yrs<=30)||!(dwn>0&&dwn<=100)))return null;
+ if(_payC!=='Cash'&&(!(Number.isInteger(yrs)&&yrs>=1&&yrs<=30)||!(dwn>0&&dwn<=100)))return null;
  const q=0.5128;  // D209: recompute range/ppsqm/deviation on restore
  const relN=(r.reliability&&typeof r.reliability==='object')?num(r.reliability.n):null;
  return {ok:true,ref:r.ref,
   input:{city:inp.city,district:str(inp.district),compound:str(inp.compound),
    propertyType:inp.propertyType,
    finishingStatus:inp.finishingStatus,
-   paymentMethod:inp.paymentMethod,
+   paymentMethod:_payC,
    installmentYears:yrs,downPaymentPercent:dwn,
    areaSqm:area,bedrooms:beds,bathrooms:baths,askingPrice:asking},
   estimate:Math.round(est),
@@ -185,8 +195,8 @@ function sanitizeGovSingleLast(r){  // D249: strict shape; stored range/ppsqm/de
   ppsqm:Math.round(est/area),
   reliability:{n:(relN===null||relN<0)?0:relN,thin:(relN===null||relN<0)?true:relN<20},
   notes,askingDev:asking!==null?((asking-est)/est*100):null,
-  entity:str(r.entity),entityEn:str(r.entityEn),operator:str(r.operator),
-  runAt:str(r.runAt),sourceFile:str(r.sourceFile),source:'single'};}
+  entity:str(r.entity).slice(0,200),entityEn:str(r.entityEn).slice(0,200),operator:str(r.operator).slice(0,200),
+  runAt:str(r.runAt).slice(0,64),sourceFile:str(r.sourceFile),source:'single'};}
 let govSinglePendingRestore=null;  // D257: {clean,stale,snapshot} awaiting recomputation
 function discardGovSingleRestore(){govSingleLast=null;govSingleStale=false;govSingleSnapshot='';
  govSinglePendingRestore=null;govSingleRecovered=true;
@@ -200,7 +210,7 @@ function verifyGovSingleRestore(){  // D257: recompute from stored input via the
  else{govSingleLast=Object.assign({},pend.clean,{input:rec.input,estimate:rec.estimate,
    low:rec.low,high:rec.high,ppsqm:rec.ppsqm,reliability:rec.reliability,askingDev:rec.askingDev});
   govSingleStale=pend.stale;govSingleSnapshot=pend.snapshot;persistGovSingle();}
- try{captureGovSingle();renderGov();}catch(e){}
+ try{captureGovSingle();renderGov();}catch(e){console.warn('[render] gov restore render failed:',e&&e.message||e)}
  return true;}
 function restoreGovSingle(){try{const sv=JSON.parse(localStorage.getItem('dc-gov-single-v1')||'null');
  if(!sv||typeof sv!=='object'||Array.isArray(sv))return;
@@ -209,10 +219,10 @@ function restoreGovSingle(){try{const sv=JSON.parse(localStorage.getItem('dc-gov
   const clean=sanitizeGovSingleLast(sv.last);
   if(clean){/* D257: held back until recomputed — never displayed on trust */
    govSinglePendingRestore={clean:clean,stale:sv.stale===true,
-    snapshot:typeof sv.snapshot==='string'?sv.snapshot:''};
+    snapshot:typeof sv.snapshot==='string'?sv.snapshot.slice(0,2000):''}; /* D348 */
    let tries=0;const iv=setInterval(()=>{tries++;
     if(verifyGovSingleRestore()||tries>100){clearInterval(iv);
-     if(govSinglePendingRestore){discardGovSingleRestore();try{captureGovSingle();renderGov();}catch(e){}}}},200);}
+     if(govSinglePendingRestore){discardGovSingleRestore();try{captureGovSingle();renderGov();}catch(e){console.warn('[render] gov restore render failed:',e&&e.message||e)}}}},200);}
   else{/* D249: invalid stored result discarded with recovery — the section
           always renders; the corrupt value never recurs on the next load. */
    discardGovSingleRestore();}}
@@ -226,8 +236,8 @@ function govDistricts(city){/* D236: dropdown hygiene — no city-name-as-distri
     .replace('sidi beshr','sidi bishr').replace('north investors area','north investors')
     .replace(/expansions$/,'expansion');
   const seen=new Set();
-  return (DATA.options[city].districts||[]).filter(d=>{
-   if(!d||cityNames.has(d))return false;
+   return (DATA.options[city].districts||[]).filter(d=>{
+   if(!d||cityNames.has(d))return false; /* D347 own-city is a city-name artifact: hidden in selectable lists (D236), bulk warns/values */
    const keys=['v:'+norm(d),'l:'+String(govDistrictLabel(d)).trim()];
    if(keys.some(k=>seen.has(k)))return false;
    keys.forEach(k=>seen.add(k));return true;});}}catch(e){}return [];}
@@ -245,7 +255,7 @@ function govAreaContext(r){  // D220: district/city median + homogeneity context
   if(typeof HOMOG!=='undefined'&&HOMOG&&HOMOG.areas){
    const a=HOMOG.areas.find(x=>x.city===r.input.city&&r.input.district&&x.district===r.input.district)
         ||HOMOG.areas.find(x=>x.city===r.input.city&&x.level==='city');
-   if(a)homHtml=`<br>${L('مؤشر التجانس','Homogeneity index')}: <b>${fmt2(a.index)}</b> (${esc(bandTxt(a.band))}${a.thin_sample?' — '+L('عينة رقيقة، استرشادي فقط','thin sample, indicative only'):''}، n=${a.n_listings})`;}
+   if(a)homHtml=`<br>${L('مؤشر التجانس','Homogeneity index')}: <b>${fmt2(a.index)}</b> (${esc(typeof homogBandLabel==='function'?homogBandLabel(a):bandTxt(a.band))})`;}
   const explain=medHtml?`<br><span class="small muted">${L('لماذا قد يختلف الوسيط عن التقدير؟ التقدير خاص بهذه الوحدة وخصائصها من النموذج، بينما الوسيط تجميع لأسعار طلب معلنة في المنطقة كلها وليس هدفًا يجب أن يطابقه التقدير.','Why can the median differ from the estimate? The estimate is model-based for this unit and its features, while the median aggregates advertised asking prices across the whole area and is not a target the estimate must match.')}</span>`:'';
   return medHtml+explain+homHtml;
  }catch(e){return '';}
@@ -273,8 +283,8 @@ function govSingleResultHTML(){  // D219/D211: result re-rendered from state —
  ${esc(govCityLabel(r.input.city))}${r.input.district?' / '+esc(govDistrictLabel(r.input.district)):''} · ${esc(govTypeLabel(r.input.propertyType))} · ${esc(r.input.areaSqm)} م²<br>
  ${L('النطاق','Range')}: ${fmt(r.low)} – ${fmt(r.high)} ${L('جنيه','EGP')} · ${fmt(r.ppsqm)} ${L('جنيه/م²','EGP/m²')} · ${L('الموثوقية','Reliability')}: ${esc(rel)}${pill}${govAreaContext(r)}<br>
  ${(r.input.areaSqm<=30||r.input.areaSqm>=1000)?`<br><span class="pill warn">${L('تنبيه حدود المساحة','Area-boundary caution')}</span> <span class="small">${L('المساحة قرب حد النطاق المسموح (20–2000 م²)؛ الاستقراء عند الحدود استرشادي ويحتاج مراجعة ميدانية قبل الاعتماد.','Area is near the allowed-range boundary (20–2000 m²); boundary extrapolation is indicative and needs field review before reliance.')}</span>`:''}
- ${Array.isArray(r.notes)&&r.notes.length?'<span class="small muted">'+esc(r.notes.map(n=>(n&&typeof n==='object')?(isAr()?String(n.ar||''):String(n.en||'')):String(n??'')).join(' '))+'</span><br>':''}
- <span class="small muted">${L('أساس أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة.','Asking-price basis (906 listings), not executed transactions; subject to human/committee review.')}</span>
+ ${Array.isArray(r.notes)&&r.notes.length?'<span class="small muted">'+esc(r.notes.map(n=>(n&&typeof n==='object')?String(n[document.documentElement.lang]||n.en||n.ar||''):String(n??'')).join(' '))+'</span><br>':''}
+ <span class="small muted">${L('أساس أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة.','Asking-price basis (906 listings), not executed transactions; subject to human/committee review.')}</span><br>
  <div class="actions"><button class="btn-soft" type="button" id="govSingleDownload" ${govSingleStale?'disabled':''}>${L('تنزيل النتيجة','Download result')}</button>
  <button class="btn-soft" type="button" id="govSinglePrint" ${govSingleStale?'disabled':''}>${L('طباعة النتيجة','Print result')}</button>
  <a class="btn btn-soft" href="#valuation" data-gov-why>${L('المماثلات ولماذا هذا الرقم؟ (قسم التقييم)','Comparables & why this number? (Valuation)')}</a></div>`;
@@ -298,7 +308,7 @@ function renderGov(){
   <div class="actions"><button class="btn-gold" type="button" data-gov-single="${ei}">${L('قيّم عقارًا لهذه الجهة','Value a property for this entity')}</button>
   <button class="btn-soft" type="button" data-gov-tool="bulk">${L('التقييم الجماعي CSV','Bulk CSV valuation')}</button>
   <button class="btn-soft" type="button" data-gov-guide="${ei}">${L('مثال عملي موجَّه','Guided example')}</button></div></article>`).join('');
- const estRows=EST_INPUTS.map(([k,ar,en,,src])=>`<tr><td>${esc(L(ar,en))} <span class="pill ${src==='capmas'?'info':'warn'}">${src==='capmas'?'CAPMAS 2024':L('افتراض سيناريو','scenario assumption')}</span></td>${[0,1,2].map(i=>`<td><input type="number" step="any" id="est-${k}-${i}" name="est-${k}-${i}" data-est="${k}" data-i="${i}" value="${estVals[k][i]}" aria-label="${esc(L(ar,en))} — ${[L('منخفض','Low'),L('أوسط','Base'),L('مرتفع','High')][i]}"></td>`).join('')}</tr>`).join('');
+ const estRows=EST_INPUTS.map(([k,ar,en,,src])=>`<tr><td>${esc(L(ar,en))} <span class="pill ${src==='capmas'?'info':'warn'}">${src==='capmas'?'CAPMAS 2024':L('افتراض سيناريو','scenario assumption')}</span></td>${[0,1,2].map(i=>`<td><input type="text" inputmode="decimal" autocomplete="off" id="est-${k}-${i}" name="est-${k}-${i}" data-est="${k}" data-i="${i}" value="${isFinite(estVals[k][i])?estVals[k][i]:''}" aria-label="${esc(L(ar,en))} — ${[L('منخفض','Low'),L('أوسط','Base'),L('مرتفع','High')][i]}"></td>`).join('')}</tr>`).join('');
  el.innerHTML=`
  <div class="kicker">${L('للجهات الحكومية','For government bodies')}</div><h2>${L8('مكتب الجهات الحكومية','Government Workbench','Espace de travail des entités gouvernementales','Рабочее место государственных органов','政府机构工作台','政府機関ワークベンチ','정부 기관 워크벤치','Arbeitsbereich der Regierungsstellen')}</h2>${draftNote()}
  <p class="muted">${L('منظومة حكومية أولًا لدعم الجهات الأربع المستهدفة في تحدي RE-01. التقييم استرشادي دائمًا وأداة مساعدة للمختصين ولجان التقييم، وليس بديلًا عن التقييم البشري المعتمد. لا تقدير لأي قيمة ضريبية هنا، ولا بيانات حكومية مُدّعاة: كل ما يظهر هو بيانات المنصة المنشورة (906 إعلانات طلب) — لا صفقات منفذة، لا ملفات ضريبية، لا سجلات ملكية. والمواطن يستخدم واجهة استعلام عامة بنفس المحرك، وليس مستفيدًا مستهدفًا.',
@@ -473,6 +483,7 @@ function renderGov(){
     _ctx?L('سياق المنطقة (وسيط/تجانس)','Area context (median/homogeneity)')+': '+_ctx:'',
     L('لماذا قد يختلف الوسيط عن التقدير؟ التقدير خاص بهذه الوحدة وخصائصها، والوسيط تجميع أسعار طلب في المنطقة وليس هدفًا.','Why can the median differ? The estimate is unit-specific; the median aggregates area asking prices and is not a target.'),
     (_inp.areaSqm<=30||_inp.areaSqm>=1000)?L('تنبيه حدود المساحة: استقراء الحدود استرشادي ويحتاج مراجعة ميدانية.','Area-boundary caution: boundary extrapolation is indicative and needs field review.'):'',
+    ...(Array.isArray(r.notes)?r.notes.map(n=>(n&&typeof n==='object')?String(n[document.documentElement.lang]||n.en||n.ar||''):String(n??'')):[]), /* D336 notes incl. saturation */
     L('المصدر/الأساس: أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة. لا بيانات حكومية مُدّعاة.','Source/basis: advertised asking prices (906 listings), not executed transactions; subject to human/committee review. No government data claimed.')
    ].filter(Boolean).join('\n');
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+txt],{type:'text/plain;charset=utf-8'}));
@@ -519,7 +530,7 @@ function renderGov(){
     out.appendChild(pill);}
    const _q=$('govReviewQueue');if(_q)_q.setAttribute('tabindex','-1');
    _scrollTo('govReviewQueue','govReviewQueue');}});
- el.querySelectorAll('[data-est]').forEach(inp=>inp.addEventListener('input',()=>{estVals[inp.dataset.est][+inp.dataset.i]=parseFloat(inp.value);renderEst();}));
+ el.querySelectorAll('[data-est]').forEach(inp=>inp.addEventListener('input',()=>{estVals[inp.dataset.est][+inp.dataset.i]=(typeof window!=='undefined'&&window.dcParseNum)?window.dcParseNum(inp.value):parseFloat(inp.value);renderEst();}));
  const rs=$('estReset'); if(rs)rs.addEventListener('click',()=>{estVals=null;renderGov();});
  renderEst();
  if(window.DCGovBulk&&window.DCGovBulk.refreshChrome)window.DCGovBulk.refreshChrome();
@@ -624,8 +635,11 @@ const RENT_ZONE_GOV=["Cairo", "Cairo", "Cairo", "Cairo", "Cairo", "Cairo", "Cair
    tier/eligibility (abstain), never a wrong label. */
 const RENT_META_KEYS=["Cairo - Zamalek|not_stated|not_stated|unfurnished|75000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Manial|not_stated|not_stated|unfurnished|25000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Maadi|not_stated|not_stated|unfurnished|25000|3000|70000|2026-Q3 (Jul-Sep)", "Cairo - Heliopolis|not_stated|not_stated|unfurnished|25000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Downtown Cairo|not_stated|not_stated|unfurnished|25000|4000|50000|2026-Q3 (Jul-Sep)", "Cairo - New Cairo|not_stated|not_stated|unfurnished|24000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Nasr City|not_stated|not_stated|unfurnished|20000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Nozha|not_stated|not_stated|unfurnished|18000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Zahraa Maadi|not_stated|not_stated|unfurnished|17000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Shorouk|not_stated|not_stated|unfurnished|15000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Mokattam|not_stated|not_stated|unfurnished|14000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Rod El Farag|not_stated|not_stated|unfurnished|11500|null|null|2026-Q3 (Jul-Sep)", "Cairo - Hadayek El Qobba|not_stated|not_stated|unfurnished|10000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Sahel|not_stated|not_stated|unfurnished|9500|null|null|2026-Q3 (Jul-Sep)", "Cairo - Sayeda Zeinab|not_stated|not_stated|unfurnished|9000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Helwan|not_stated|not_stated|unfurnished|8000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Zeitoun|not_stated|not_stated|unfurnished|7750|null|null|2026-Q3 (Jul-Sep)", "Cairo - Shubra|not_stated|not_stated|unfurnished|7000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Ain Shams|not_stated|not_stated|unfurnished|7000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Badr City|not_stated|not_stated|unfurnished|6000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Matareya|not_stated|not_stated|unfurnished|5250|null|null|2026-Q3 (Jul-Sep)", "Cairo - 15 May City|not_stated|not_stated|unfurnished|5000|null|null|2026-Q3 (Jul-Sep)", "Cairo - Amiriya|not_stated|not_stated|unfurnished|4500|null|null|2026-Q3 (Jul-Sep)", "Cairo - Salam City|not_stated|not_stated|unfurnished|4250|null|null|2026-Q3 (Jul-Sep)", "Cairo - Marg|not_stated|not_stated|unfurnished|3500|null|null|2026-Q3 (Jul-Sep)", "Cairo Governorate (overall)|not_stated|not_stated|unfurnished|10000|null|null|2026-Q3 (Jul-Sep)", "Cairo - city centre|1|not_stated|not_stated|12462|8000|15000|past 12-18 months; last update 2026-11-27", "Cairo - outside centre|1|not_stated|not_stated|11792|8000|20000|past 12-18 months; last update 2026-11-27", "Cairo - city centre|3|not_stated|not_stated|24714|16000|35000|past 12-18 months; last update 2026-11-27", "Cairo - outside centre|3|not_stated|not_stated|18688|12000|35000|past 12-18 months; last update 2026-11-27", "Giza - city centre|1|not_stated|not_stated|6833|3000|10000|past 12-18 months; last update 2026-11-20", "Giza - outside centre|1|not_stated|not_stated|4000|2000|5000|past 12-18 months; last update 2026-11-20", "Giza - city centre|3|not_stated|not_stated|14000|8000|20000|past 12-18 months; last update 2026-11-20", "Giza - outside centre|3|not_stated|not_stated|7000|5000|10000|past 12-18 months; last update 2026-11-20", "New Cairo - city centre|1|not_stated|not_stated|16000|12000|20000|past 12-18 months; last update 2026-11-13", "New Cairo - outside centre|1|not_stated|not_stated|12750|8000|18000|past 12-18 months; last update 2026-11-13", "New Cairo - city centre|3|not_stated|not_stated|28500|18000|35000|past 12-18 months; last update 2026-11-13", "New Cairo - outside centre|3|not_stated|not_stated|17170|11000|25000|past 12-18 months; last update 2026-11-13", "Alexandria - city centre|1|not_stated|not_stated|7556|5000|18000|past 12-18 months; last update 2026-11-20", "Alexandria - outside centre|1|not_stated|not_stated|3625|2000|5000|past 12-18 months; last update 2026-11-20", "Alexandria - city centre|3|not_stated|not_stated|16000|10000|35000|past 12-18 months; last update 2026-11-20", "Alexandria - outside centre|3|not_stated|not_stated|7527|4800|15000|past 12-18 months; last update 2026-11-20", "Sharm El Sheikh - city centre|1|not_stated|not_stated|18752|17504|20000|past 12-18 months; last update 2026-11-20", "Sharm El Sheikh - outside centre|1|not_stated|not_stated|15293|14587|16000|past 12-18 months; last update 2026-11-20", "Sharm El Sheikh - city centre|3|not_stated|not_stated|32087|29173|35000|past 12-18 months; last update 2026-11-20", "Sharm El Sheikh - outside centre|3|not_stated|not_stated|28128|26256|30000|past 12-18 months; last update 2026-11-20", "Mansoura - city centre|1|not_stated|not_stated|6250|4000|12000|past 18 months; last update 2026-11-20", "Mansoura - outside centre|1|not_stated|not_stated|3425|2500|9000|past 18 months; last update 2026-11-20", "Mansoura - city centre|3|not_stated|not_stated|10750|7000|25000|past 18 months; last update 2026-11-20", "Mansoura - outside centre|3|not_stated|not_stated|5875|3000|12000|past 18 months; last update 2026-11-20", "Tanta - city centre|1|not_stated|not_stated|3333|3000|4000|past 18 months; last update 2026-11-20", "Tanta - outside centre|1|not_stated|not_stated|1833|1500|2000|past 18 months; last update 2026-11-20", "Tanta - city centre|3|not_stated|not_stated|7667|6000|10000|past 18 months; last update 2026-11-20", "Tanta - outside centre|3|not_stated|not_stated|3625|3000|5000|past 18 months; last update 2026-11-20", "Hurghada - city centre|1|not_stated|not_stated|11407|null|null|past 18 months; last update 2026-11-20", "Hurghada - outside centre|1|not_stated|not_stated|6274|null|null|past 18 months; last update 2026-11-20", "Hurghada - city centre|3|not_stated|not_stated|11842|null|null|past 18 months; last update 2026-11-20", "Hurghada - outside centre|3|not_stated|not_stated|29629|null|null|last update 2026-11-20", "Fifth Settlement (New Cairo)|studio|not_stated|not_stated|null|18000|25000|2026-08 ranges; page updated 2026-12-02", "Fifth Settlement (New Cairo)|1|not_stated|not_stated|null|22000|32000|2026-08 ranges; page updated 2026-12-02", "Fifth Settlement (New Cairo)|2|not_stated|not_stated|null|28000|48000|2026-08 ranges; page updated 2026-12-02", "Fifth Settlement (New Cairo)|3|not_stated|not_stated|null|40000|70000|2026-08 ranges; page updated 2026-12-02", "Fifth Settlement (New Cairo)|studio|not_stated|furnished|null|20000|30000|2026 guide", "Fifth Settlement (New Cairo)|2|not_stated|furnished|null|30000|55000|2026 guide", "Fifth Settlement (New Cairo)|3|not_stated|furnished|null|70000|null|2026 guide", "Fifth Settlement - Mivida compound|not_stated|not_stated|unfurnished|null|45000|75000|2026 guide", "Fifth Settlement - Mivida compound|not_stated|not_stated|furnished|null|50000|140000|2026 guide", "Fifth Settlement - Hyde Park compound|not_stated|not_stated|unfurnished|null|28000|45000|2026 guide", "Fifth Settlement - Hyde Park compound|not_stated|not_stated|furnished|null|35000|75000|2026 guide", "Fifth Settlement - Stone Residence compound|not_stated|not_stated|unfurnished|null|30000|45000|2026 guide", "Fifth Settlement - Stone Residence compound|not_stated|not_stated|furnished|null|35000|90000|2026 guide", "Fifth Settlement - Katameya Dunes compound|not_stated|not_stated|unfurnished|null|85000|null|2026 guide", "Cairo (portal listings guide, Maadi/Zamalek-heavy)|not_stated|under_150_m2|not_stated|35000|null|null|2026 guide; checked 2026-12-03", "Cairo (portal listings guide, Maadi/Zamalek-heavy)|not_stated|150_249_m2|not_stated|62000|null|null|2026 guide; checked 2026-12-03", "Cairo (portal listings guide, Maadi/Zamalek-heavy)|not_stated|250_m2_plus|not_stated|138000|null|null|2026 guide; checked 2026-12-03", "Cairo - Maadi (portal guide)|not_stated|not_stated|not_stated|50000|null|null|2026 guide; checked 2026-12-03", "Cairo - Zamalek (portal guide)|not_stated|not_stated|not_stated|74000|null|null|2026 guide; checked 2026-12-03", "Cairo (portal listings guide, Maadi/Zamalek-heavy)|1-2|not_stated|not_stated|44000|null|null|2026 guide; checked 2026-12-03", "Cairo (portal listings guide, Maadi/Zamalek-heavy)|3|not_stated|not_stated|50000|null|null|2026 guide; checked 2026-12-03", "Cairo (portal listings guide, Maadi/Zamalek-heavy)|4_plus|not_stated|not_stated|140000|null|null|2026 guide; checked 2026-12-03", "Cairo - Maadi|2|not_stated|furnished|null|35000|80000|2026-05", "Cairo - Zamalek (Nile view)|2|not_stated|furnished|null|45000|110000|2026-05", "New Cairo compound|3|not_stated|not_stated|null|50000|120000|2026-05", "New Cairo|2|not_stated|not_stated|54978|null|null|page updated 2026-Q2; rent table undated", "6th of October|2|not_stated|not_stated|44737|null|null|page updated 2026-Q2; rent table undated", "Mohandessin (Giza)|2|not_stated|not_stated|39886|null|null|page updated 2026-Q2; rent table undated", "Sheikh Zayed|2|not_stated|not_stated|38808|null|null|page updated 2026-Q2; rent table undated", "Heliopolis|2|not_stated|not_stated|22099|null|null|page updated 2026-Q2; rent table undated", "Alexandria|2|not_stated|not_stated|19943|null|null|page updated 2026-Q2; rent table undated", "6th of October|3|not_stated|not_stated|66836|null|null|2026-H2; page last update Dec 2026 (values via search index; direct fetch data table did not load)", "New Cairo|3|not_stated|not_stated|61446|null|null|2026-H2; page last update Dec 2026 (values via search index; direct fetch data table did not load)", "Cairo|3|not_stated|not_stated|53361|null|null|2026-H2; page last update Dec 2026 (values via search index; direct fetch data table did not load)", "Alexandria|3|not_stated|not_stated|25872|null|null|2026-H2; page last update Dec 2026 (values via search index; direct fetch data table did not load)", "New Cairo - Investors Area|studio|not_stated|furnished|null|18000|28000|2026 guide; checked 2026-12-03", "New Cairo - Investors Area|studio|not_stated|unfurnished|null|15000|23000|2026 guide; checked 2026-12-03", "New Cairo - Investors Area|1|not_stated|furnished|null|28000|42000|2026 guide; checked 2026-12-03", "New Cairo - Investors Area|1|not_stated|unfurnished|null|23000|35000|2026 guide; checked 2026-12-03", "New Cairo - Investors Area|2|not_stated|furnished|null|45000|65000|2026 guide; checked 2026-12-03", "New Cairo - Investors Area|2|not_stated|unfurnished|null|38000|55000|2026 guide; checked 2026-12-03", "New Cairo - Investors Area|3|not_stated|furnished|null|60000|85000|2026 guide; checked 2026-12-03", "New Cairo - Investors Area|3|not_stated|unfurnished|null|50000|70000|2026 guide; checked 2026-12-03", "Egypt - governorates and new cities (Sakan Lakol Al-Masriyeen 9 rental programme)|not_stated|75_100_m2|not_stated|null|null|null|applications Sep-Nov 2026", "6th of October and New Cairo|not_stated|not_stated|not_stated|null|null|null|2026-Q3", "Egypt (CBRE)|not_stated|not_stated|not_stated|null|null|null|2026", "Giza Governorate (Marsad Omran)|not_stated|not_stated|unfurnished|null|null|null|2026-Q3", "All governorates outside Greater Cairo and Alexandria|by_rooms|by_area_band|furnished_vs_unfurnished|null|null|null|2026", "Egypt nationwide|by_rooms|by_area_band|furnished_vs_unfurnished|null|null|null|2026"];
 const RENT_ZONE_KEYS=["القاهرة (وسيط المدينة)|Cairo (city median)|80|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "الزمالك|Zamalek|426|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "المنيل|Manial|146|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "المعادي|Maadi|141|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "القاهرة الجديدة|New Cairo|139|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "مدينة نصر|Nasr City|133|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "وسط البلد|Downtown|122|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "مصر الجديدة|Heliopolis|120|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "زهراء المعادي|Zahraa Maadi|106|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "النزهة|Nozha|200|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "المقطم|Mokattam|86|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "السيدة زينب|Sayeda Zeinab|88|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "روض الفرج|Rod El Farag|80|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "حلوان|Helwan|80|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "الزيتون|Zeitoun|80|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "الساحل|Sahel|78|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "حدائق القبة|Hadayek El Qobba|75|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "الشروق|Shorouk|70|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "شبرا|Shubra|59|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "عين شمس|Ain Shams|57|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "الأميرية|Amiriya|56|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "السلام|Salam|48|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "المطرية|Matariya|45|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "مدينة 15 مايو|15 May City|45|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "المرج|Marg|36|null|null|null|2026-Q3|Marsad Omran Cairo Rent Index", "الإسكندرية (وسيط المدينة)|Alexandria (city median)|60|null|null|null|2026-Q2|Marsad Omran Alexandria Rent Index", "حي وسط الإسكندرية|Alexandria Wasat|148|null|null|null|2026-Q2|Marsad Omran Alexandria Rent Index", "العامرية|Amreya|35|null|null|null|2026-Q2|Marsad Omran Alexandria Rent Index", "الجيزة (وسيط المدينة)|Giza (city median)|64|null|null|null|2026-Q2|Marsad Omran Giza Rent Index", "الغردقة — وسط المدينة (شقة غرفة)|Hurghada centre (1BR)|null|6000|20000|11379|2026-11|Numbeo contributor data (34 entries)", "الغردقة — خارج الوسط (شقة غرفة)|Hurghada outside centre (1BR)|null|5000|10848|6263|2026-11|Numbeo contributor data (34 entries)", "شرم الشيخ — وسط المدينة (شقة غرفة)|Sharm El Sheikh centre (1BR)|null|17694|20000|18847|2026-11|Numbeo contributor data (14 entries)", "شرم الشيخ — خارج الوسط (شقة غرفة)|Sharm El Sheikh outside centre (1BR)|null|14745|16000|15372|2026-11|Numbeo contributor data (14 entries)", "العلمين الجديدة — إيجار سنوي (أمثلة الحي اللاتيني)|New Alamein annual contract (Latin District examples)|null|18000|24000|20000|2026|Published annual-rent examples 120-158m²", "العلمين الجديدة — سكن مصر (طرح حكومي)|New Alamein Sakan Misr (government offering)|null|13480|16231|14855|2026|Sakan Misr offering 110-130m² first year", "مرسى مطروح — وسط المدينة (شقة غرفة)|Marsa Matrouh centre (1BR)|null|7445|7445|7445|2026-11|CityCost user-input estimate", "مرسى مطروح — خارج الوسط (شقة غرفة)|Marsa Matrouh outside centre (1BR)|null|3408|3408|3408|2026-11|CityCost user-input estimate", "المنصورة — شقة غير مفروشة (استرشادي)|Mansoura unfurnished (indicative)|null|2500|5000|3750|2026|Aqaar24 indicative ranges", "طنطا — شقة غير مفروشة (استرشادي)|Tanta unfurnished (indicative)|null|2500|4500|3500|2026|Aqaar24 indicative ranges", "الزقازيق — شقة غير مفروشة (استرشادي)|Zagazig unfurnished (indicative)|null|2500|4500|3500|2026|Aqaar24 indicative ranges", "أسيوط — شقة مفروشة (استرشادي)|Asyut furnished (indicative)|null|2800|5000|3900|2026|Aqaar24 indicative ranges", "بنها (القليوبية)|Banha (Qalyubia)|null|3306|5727|4516|2026-11|CityCost Nov 2026 — تقديرات مدخلات مستخدمين", "كفر الشيخ|Kafr El Sheikh|null|3074|6756|4915|2026-11|CityCost Nov 2026 — تقديرات مدخلات مستخدمين", "شبين الكوم (المنوفية)|Shibin El Kom (Menoufia)|null|3517|6766|5142|2026-11|CityCost Nov 2026 — تقديرات مدخلات مستخدمين", "دمنهور (البحيرة)|Damanhur (Beheira)|null|1492|2537|2014|2026-11|CityCost Nov 2026 — تقديرات مدخلات مستخدمين", "بورسعيد|Port Said|null|3759|7098|5428|2026-11|CityCost Nov 2026 — تقديرات مدخلات مستخدمين", "السويس|Suez|null|2336|4412|3374|2026-11|Numbeo via Rewire Nov 2026 — عينة مساهمين صغيرة", "الإسماعيلية|Ismailia|null|1500|4250|2875|2026-11|Numbeo Oct 2026 — 12 مدخلًا من مساهمين", "دمياط|Damietta|null|1192|1517|1354|2026-11|CityCost Dec 2026 — تقديرات مدخلات مستخدمين", "بني سويف|Beni Suef|null|2000|3750|2875|2026-11|Numbeo Oct 2025 — 16 مدخلًا من مساهمين", "الفيوم|Fayoum|null|5266|9928|7597|2026-11|CityCost Nov 2026 — تقديرات مدخلات مستخدمين", "المنيا|Minya|null|3253|6506|4880|2026-11|LivingCost Nov 2026 — نموذج تقديري", "سوهاج|Sohag|null|3593|6590|5092|2026-11|CityCost Nov 2026 — تقديرات مدخلات مستخدمين", "قنا|Qena|null|3514|7808|5661|2026-11|LivingCost Nov 2026 — نموذج تقديري", "أسوان|Aswan|null|8160|10880|9520|2026-11|Numbeo via Rewire 2026 — يميل للمفروش السياحي", "الأقصر|Luxor|null|5000|9000|7000|2026-11|ExpatWhy May 2026 — مفروش البر الغربي، تقدير تحريري", "العريش (شمال سيناء)|Arish (North Sinai)|null|3891|7637|5764|2026-11|CityCost Nov 2026 — تقديرات مدخلات مستخدمين", "الخارجة (الوادي الجديد)|Kharga (New Valley)|null|3046|5168|4107|2026-11|لا مسح محلي موثوق — مرجع أقرب مدينة ممسوحة (سوهاج)"];
-const rentSegKey=r=>[r.location,r.rooms,r.area_band,r.furnished,r.median,r.low,r.high,r.period].map(x=>String(x)).join('|');
-const rentZoneKey=z=>[z.ar,z.en,z.per,z.low,z.high,z.mid,z.period,z.src].map(x=>String(x)).join('|');
+/* D276: absent JSON fields normalise to 'null' (the embedded keys embed
+   null); String(undefined)='undefined' made all 58 zone keys unreachable. */
+const _rentKeyPart=x=>(x===undefined||x===null)?'null':String(x);
+const rentSegKey=r=>[r.location,r.rooms,r.area_band,r.furnished,r.median,r.low,r.high,r.period].map(_rentKeyPart).join('|');
+const rentZoneKey=z=>[z.ar,z.en,z.per,z.low,z.high,z.mid,z.period,z.src].map(_rentKeyPart).join('|');
 const RENT_META_BY_KEY=(()=>{const m={};RENT_META_KEYS.forEach((k,i)=>{if(!(k in m))m[k]=RENT_META[i]});return m;})();
 const RENT_ZONE_GOV_BY_KEY=(()=>{const m={};RENT_ZONE_KEYS.forEach((k,i)=>{if(!(k in m))m[k]=RENT_ZONE_GOV[i]});return m;})();
 let rentSel={gov:'Cairo',city:'New Cairo',loc:'New Cairo - city centre',ptype:'Apartment',rooms:'3',area:120,furn:'any'};
@@ -729,13 +743,13 @@ function renderRentSection(){
  ${opt('any',rentSel.rooms,L('أي عدد','Any'))}${opt('studio',rentSel.rooms,L('استوديو','Studio'))}${opt('1',rentSel.rooms,'1')}${opt('2',rentSel.rooms,'2')}${opt('3',rentSel.rooms,'3')}${opt('4_plus',rentSel.rooms,L('4 فأكثر','4+'))}</select></div>
  <div><label for="rentFurn2">${L('التأثيث','Furnishing')}</label><select id="rentFurn2">
  ${opt('any',rentSel.furn,L('أي حالة','Any'))}${opt('furnished',rentSel.furn,L('مفروش','Furnished'))}${opt('unfurnished',rentSel.furn,L('غير مفروش','Unfurnished'))}</select></div></div>
- <label for="rentArea2">${L('المساحة م²','Area m²')}</label><input id="rentArea2" type="number" min="1" max="2000" value="${rentSel.area}">
+ <label for="rentArea2">${L('المساحة م²','Area m²')}</label><input id="rentArea2" type="text" inputmode="decimal" autocomplete="off" min="1" max="2000" value="${isFinite(rentSel.area)?rentSel.area:''}">
  <div class="actions"><button class="btn-gold" type="submit" id="rentGo">${L('اعرض الإيجار الاسترشادي','Show indicative rent')}</button></div>
  <div id="applyRentResult" class="result" aria-live="polite"></div><div id="applyRentWhy"></div></form>
  <div class="panel"><h3>${L('بطاقة المنهجية — الإيجار الاسترشادي','Methodology card — indicative rent')}</h3>
  <p>${L('المصدر: 92 شريحة صالحة من أصل 107 شرائح إيجار في بيانات المنصة (15 مستبعدة أبدًا ولا تُعرض كأرقام) + 58 مؤشر منطقة. كل شريحة تحمل مصدرها وفترتها كما وردت. القاعدة: الرقم الوسطي لشريحة واحدة مطابقة بسلّم مطابقة موسوم المستوى (L0 مطابقة تامة ← L3 بديل في المدينة نفسها ← مؤشر منطقة منفصل ← لا بيانات)؛ لا نموذج مدرّب، ولا اشتقاق من سعر البيع، ولا متوسط بين مصادر، ولا وسيط محسوب من نطاق. النطاق هو نطاق المصدر الموثق للشريحة نفسها؛ إن غاب قيل «لا نطاق موثق». الحدود: لا صفقات منفذة؛ لا شريحة مفروشة برقم وسطي؛ المساحة بلا أثر إلا في 3 شرائح من دليل بوابة واحدة؛ الاستوديو نطاق فقط؛ الشرائح تغطي 7 محافظات فقط وبقية المحافظات مؤشرات مناطق استرشادية منفصلة.',
  'Sources: 92 eligible segments of 107 rent segments in the platform data (15 always excluded, never shown as figures) + 58 zone indicators. Every segment carries its source and period as stated. Rule: the central figure of one matching segment down a labelled matching ladder (L0 exact → L3 same-city fallback → separate zone indicator → no data); no trained model, never derived from a sale price, never averaged across sources, never a median computed from a range. The range is the source’s documented range for that segment; if absent, the page says so. Limits: no executed transactions; no furnished segment carries a central figure; area matters in only 3 segments from one portal guide; studio is range-only; segments cover only 7 governorates, the rest have separate indicative zone indicators.')}</p></div>`;
- const upd=()=>{rentSel={gov:$('rentGov').value,city:$('rentCity').value,loc:$('rentLoc2').value,ptype:$('rentType').value,rooms:$('rentRooms2').value,area:parseFloat($('rentArea2').value),furn:$('rentFurn2').value};};
+ const upd=()=>{rentSel={gov:$('rentGov').value,city:$('rentCity').value,loc:$('rentLoc2').value,ptype:$('rentType').value,rooms:$('rentRooms2').value,area:(typeof window!=='undefined'&&window.dcParseNum)?window.dcParseNum($('rentArea2').value):parseFloat($('rentArea2').value),furn:$('rentFurn2').value};};
  $('rentGov').addEventListener('change',()=>{upd();rentSel.city='';rentSel.loc='';renderRentSection();});
  $('rentCity').addEventListener('change',()=>{upd();rentSel.loc='';renderRentSection();});
  $('applyRentForm').addEventListener('submit',e=>{e.preventDefault();upd();showRent();});
@@ -749,8 +763,42 @@ function showRent(keep){
  const {level,row}=rentEstimate(sel);
  if(!row){
   const zones=(typeof DATA!=='undefined'&&DATA&&DATA.rent_zones)||[];
-  const z=zones.map(x=>Object.assign({},x,{_gov:RENT_ZONE_GOV_BY_KEY[rentZoneKey(x)]})).find(x=>x._gov===sel.gov);
-  out.innerHTML=`<b>${L('لا بيانات كافية — لا رقم','Not enough data — no figure')}</b>`+(z?`<br>${L('مؤشر منطقة (منفصل — ليس رقم الشريحة)','Zone indicator (separate — not the segment figure)')}: ${esc(isAr()?z.ar:z.en)} — ${z.per?fmt(z.per*sel.area)+' '+L('جنيه شهريًا','EGP/month')+' ('+z.per+' '+L('جنيه/م²','EGP/m²')+' × '+sel.area+' م²)':fmt(z.low)+' – '+fmt(z.high)+' '+L('جنيه شهريًا','EGP/month')+(z.mid?' ('+L('وسطي','mid')+' '+fmt(z.mid)+')':'')}. ${L('المصدر','Source')}: ${esc(z.src||'')}؛ ${L('الفترة','Period')}: ${esc(z.period||'')}.`:'');
+  /* D343: locality/rooms-aware zone fallback — never the first zone in the
+     governorate. Score by selected city/locality + centre/outside; a zone
+     with no locality match is suppressed, and any rooms mismatch is named. */
+  const _norm=s=>String(s||'').toLowerCase().replace(/\s*\([^)]*\)\s*/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+  const _locN=_norm(sel.loc),_cityN=_norm(sel.city);
+  const _score=z=>{const zn=_norm(z.en);let s=0;
+   if(zn&&(_locN.includes(zn)||zn.includes(_cityN)&&_cityN))s+=60;
+   if(zn===_cityN||zn===_cityN+' city median')s+=60;
+   const zo=/outside/.test(z.en||''),zc=/centre/.test(z.en||'')&&!zo; /* D343: 'outside centre' is not centre */
+   const lc=/city centre/.test(sel.loc||''),lo=/outside centre/.test(sel.loc||'');
+   if((zc&&lc)||(zo&&lo))s+=25; if((zc&&lo)||(zo&&lc))s-=60;
+   if(/1BR/.test(z.en||'')&&(sel.rooms==='1'||sel.rooms==='studio'))s+=10;
+   return s;};
+  const _cands=zones.map(x=>Object.assign({},x,{_gov:RENT_ZONE_GOV_BY_KEY[rentZoneKey(x)]}))
+   .filter(x=>x._gov===sel.gov).map(x=>({x,s:_score(x)})).sort((a,b)=>b.s-a.s);
+  const z=(_cands.length&&_cands[0].s>=40)?_cands[0].x:null;
+  const _roomsMismatch=z&&/1BR/.test(z.en||'')&&sel.rooms!=='1'&&sel.rooms!=='studio'&&sel.rooms!=='any';
+  /* D380: name furnishing and centre/outside specificity of the zone figure */
+  const _zFurn=z?(/unfurnished/i.test(z.en||'')?'unfurnished':/furnished/i.test(z.en||'')?'furnished':null):null;
+  const _furnWarn=z&&sel.furn!=='any'&&_zFurn&&_zFurn!==sel.furn
+   ?' <span class="pill warn">'+L('تنبيه: مؤشر المنطقة لشقة '+( _zFurn==='unfurnished'?'غير مفروشة':'مفروشة')+'، وأنت اخترت '+(sel.furn==='furnished'?'مفروشة':'غير مفروشة')+' — التأثيث المختار غير مطبق على هذا الرقم.',
+     'Caution: this zone indicator is for an '+_zFurn+' unit and you selected '+sel.furn+' — your furnishing selection was not applied to this figure.')+'</span>'
+   :(z&&sel.furn!=='any'&&!_zFurn?' <span class="pill warn">'+L('تنبيه: مؤشر المنطقة لا يذكر التأثيث — اختيارك (مفروش/غير مفروش) غير مطبق على هذا الرقم.',
+     'Caution: this zone indicator does not state furnishing — your furnished/unfurnished selection was not applied to this figure.')+'</span>':'');
+  const _selCentre=/city centre/.test(sel.loc||''),_selOutside=/outside centre/.test(sel.loc||'');
+  const _zOutside=z&&/outside/.test(z.en||''),_zCentre=z&&/centre/.test(z.en||'')&&!_zOutside;
+  const _centreWarn=z&&(_selCentre||_selOutside)&&!_zCentre&&!_zOutside
+   ?' <span class="pill warn">'+L('تنبيه: مؤشر المنطقة لا يفرّق بين وسط المدينة وخارج الوسط — الرقم نفسه لاختيارك ('+(_selCentre?'وسط المدينة':'خارج الوسط')+') وللآخر.',
+     'Caution: this zone indicator does not distinguish city centre from outside centre — the same figure applies to your selection ('+(_selCentre?'city centre':'outside centre')+') and to the other.')+'</span>'
+   :(z&&((_zCentre&&_selOutside)||(_zOutside&&_selCentre))?' <span class="pill warn">'+L('تنبيه: مؤشر المنطقة ل'+(_zCentre?'وسط المدينة':'خارج الوسط')+'، لا لاختيارك.',
+     'Caution: this zone indicator is for '+(_zCentre?'the city centre':'outside the centre')+', not your selection.')+'</span>':'');
+  const _cityMedWarn=z&&/city median/i.test(z.en||'')
+   ?' <span class="pill warn">'+L('تنبيه: هذا وسيط مدينة عام، لا رقم خاص بموقعك المختار.',
+     'Caution: this is a whole-city median, not a figure for your selected locality.')+'</span>':'';
+  out.innerHTML=`<b>${L('لا بيانات كافية — لا رقم','Not enough data — no figure')}</b>`+(z?`<br>${L('مؤشر منطقة (منفصل — ليس رقم الشريحة المطلوبة، ولا يطابق غرفك/تأثيثك بالضرورة)','Zone indicator (separate — not the requested segment figure, and not necessarily your rooms/furnishing)')}: ${esc(isAr()?z.ar:z.en)} — ${z.per?fmt(z.per*sel.area)+' '+L('جنيه شهريًا','EGP/month')+' ('+z.per+' '+L('جنيه/م²','EGP/m²')+' × '+sel.area+' م²)':fmt(z.low)+' – '+fmt(z.high)+' '+L('جنيه شهريًا','EGP/month')+(z.mid?' ('+L('وسطي','mid')+' '+fmt(z.mid)+')':'')}. ${L('المصدر','Source')}: ${esc(z.src||'')}؛ ${L('الفترة','Period')}: ${esc(z.period||'')}.${_roomsMismatch?' <span class="pill warn">'+L('تنبيه: مؤشر المنطقة لشقة غرفة واحدة، وليس لعدد الغرف المختار — لم تُطبَّق غرفك أو مساحتك عليه.','Caution: this zone indicator is for a 1-bedroom unit, not your selected room count — your rooms/area were not applied to it.')+'</span>':''}${_furnWarn}${_centreWarn}${_cityMedWarn}`
+   :`<br>${L('لا مؤشر منطقة مطابق لموقعك المختار في هذه المحافظة — لا يُعرض رقم منطقة أخرى بدلًا منه.','No zone indicator matches your selected locality in this governorate — no other locality’s figure is shown instead.')}`);
   why.innerHTML='';rentLast=null;return;}
  rentLast={level,row,sel:Object.assign({},sel)};
  const centralKind={median:L('وسيط كما ورد في المصدر','median as stated by the source'),average:L('متوسط كما ورد في المصدر — ليس وسيطًا','average as stated by the source — not a median'),typical:L('قيمة معتادة كما وردت في المصدر','typical value as stated by the source'),unstated:L('قيمة وسطية كما وردت في المصدر — المقياس غير مذكور','central figure as stated — measure not stated')}[row._central||'unstated'];
@@ -821,6 +869,19 @@ let HOMOG=null;
 function loadHomog(){return fetch('homogeneity-index.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
  .then(j=>{HOMOG=j;renderHomog();}).catch(()=>{const el=$('applyHomog');if(el)el.innerHTML='<div class="panel"><h3>'+L('مؤشر التجانس','Homogeneity index')+'</h3><p>'+L('تعذر تحميل ملف مؤشر التجانس.','Could not load the homogeneity index file.')+'</p></div>';});}
 const bandTxt=b=>({homogeneous:L('متجانسة','Homogeneous'),mixed:L('مختلطة','Mixed'),heterogeneous:L('غير متجانسة','Heterogeneous')}[b]||b);
+/* D279: a band is only asserted when it is measurable — price component
+   present AND n>=20. Otherwise (121/176 areas lack a price component;
+   69 have n=1 and score 100 by construction) the point-of-use label says
+   insufficient/indicative and names the unconfirmed band. Numeric index kept. */
+function homogBandLabel(a){
+ if(!a)return '';
+ const priceOk=a.price_level&&a.price_level.score!=null;
+ if(priceOk&&a.n_listings>=20)return bandTxt(a.band);
+ return L('غير كافية للحكم — استرشادي فقط (النطاق المحسوب «','Insufficient to judge — indicative only (computed band “')
+   +bandTxt(a.band)+L('» غير مؤكد','” unconfirmed')
+   +(priceOk?'':L('؛ مكوّن السعر غير قابل للقياس','; price component not measurable'))
+   +L('، n=',' , n=')+a.n_listings+')';
+}
 let homogSel={city:'Alexandria',key:'Alexandria|Smouha',filter:'all'};
 function renderHomog(){
  const el=$('applyHomog'); if(!el||!HOMOG)return;
@@ -833,16 +894,16 @@ function renderHomog(){
  const a=areas.find(x=>x.key===homogSel.key);
  const comp=(label,c)=>c&&c.score!=null?`${label}: ${fmt2(c.score)}`:label+': '+L('غير قابل للقياس','not measurable');
  el.innerHTML=`<div class="panel" style="margin-top:16px"><h3>${L('مؤشر تجانس المناطق في الأطلس','Homogeneity index in the atlas')}</h3>
- <p class="small muted">${L('176 منطقة (164 حيًا + 12 إجمالي مدينة)؛ 26 منطقة صلبة (n≥20: 6 متجانسة / 18 مختلطة / 2 غير متجانسة) و150 عينة رقيقة استرشادية فقط. ثلاثة مكونات بأوزان متساوية: السعر (تشتت داخل النوع نفسه)، خليط الأنواع (Herfindahl)، المستوى العمراني (حصة الكمبوند — بديل تقريبي خشن موسوم، لا بيانات عمرانية حقيقية). النطاقات: ≥70 متجانسة، 40–69 مختلطة، <40 غير متجانسة. الأساس أسعار طلب؛ المؤشر غير متحقق مقابل صفقات. صعيد مصر صفر إعلانات فلا مؤشر. الوسيط يبقى الوسيط؛ المؤشر طبقة وصفية فوقه.',
- '176 areas (164 districts + 12 city rollups); 26 solid areas (n≥20: 6 homogeneous / 18 mixed / 2 heterogeneous) and 150 thin, indicative-only samples. Three equal-weight components: price (within-type dispersion), type mix (Herfindahl), urban level (compound share — a labelled rough proxy, no real urban data). Bands: ≥70 homogeneous, 40–69 mixed, <40 heterogeneous. Asking-price basis; not validated against transactions. Upper Egypt has zero listings, hence no index. The median stays the median; the index is a descriptive layer above it.')}</p>
+ <p class="small muted">${(()=>{const _as=areas.filter(a=>a.price_level&&a.price_level.score!=null&&a.n_listings>=20);const _c=b=>_as.filter(a=>a.band===b).length;const _un=areas.filter(a=>a.n_listings>=20&&!(a.price_level&&a.price_level.score!=null)).length;const _dist=areas.filter(a=>a.level==='district').length,_roll=areas.filter(a=>a.level==='city').length,_thin=areas.filter(a=>a.n_listings<20).length;return L(areas.length+' منطقة ('+_dist+' حيًا + '+_roll+' إجمالي مدينة)؛ '+_as.length+' منطقة قابلة للحكم (مكوّن سعر قابل للقياس وn≥20: '+_c('homogeneous')+' متجانسة / '+_c('mixed')+' مختلطة / '+_c('heterogeneous')+' غير متجانسة) و'+_un+' منطقة n≥20 بلا مكوّن سعر قابل للقياس فلا يُؤكَّد نطاقها، و'+_thin+' عينة رقيقة استرشادية فقط. ثلاثة مكونات بأوزان متساوية: السعر (تشتت داخل النوع نفسه)، خليط الأنواع (Herfindahl)، المستوى العمراني (حصة الكمبوند — بديل تقريبي خشن موسوم، لا بيانات عمرانية حقيقية). النطاقات: ≥70 متجانسة، 40–69 مختلطة، <40 غير متجانسة. الأساس أسعار طلب؛ المؤشر غير متحقق مقابل صفقات. صعيد مصر صفر إعلانات فلا مؤشر. الوسيط يبقى الوسيط؛ المؤشر طبقة وصفية فوقه.',
+  areas.length+' areas ('+_dist+' districts + '+_roll+' city rollups); '+_as.length+' assertable areas (measurable price component and n≥20: '+_c('homogeneous')+' homogeneous / '+_c('mixed')+' mixed / '+_c('heterogeneous')+' heterogeneous), '+_un+' area(s) with n≥20 but no measurable price component whose band is not asserted, and '+_thin+' thin, indicative-only samples. Three equal-weight components: price (within-type dispersion), type mix (Herfindahl), urban level (compound share — a labelled rough proxy, no real urban data). Bands: ≥70 homogeneous, 40–69 mixed, <40 heterogeneous. Asking-price basis; not validated against transactions. Upper Egypt has zero listings, hence no index. The median stays the median; the index is a descriptive layer above it.')})()}</p>
  <div class="row"><div><label for="homogCity">${L('المدينة','City')}</label><select id="homogCity">${cities.map(c=>`<option value="${esc(c)}" ${c===homogSel.city?'selected':''}>${esc(govCityLabel(c))}</option>`).join('')}</select></div>
- <div><label for="homogFilter">${L('النطاق','Band')}</label><select id="homogFilter">
+ <div><label for="homogFilter">${L('النطاق المحسوب (يشمل غير المؤكد)','Computed band (including unconfirmed)')}</label><select id="homogFilter">
  <option value="all" ${homogSel.filter==='all'?'selected':''}>${L('الكل','All')}</option>
  <option value="homogeneous" ${homogSel.filter==='homogeneous'?'selected':''}>${bandTxt('homogeneous')}</option>
  <option value="mixed" ${homogSel.filter==='mixed'?'selected':''}>${bandTxt('mixed')}</option>
  <option value="heterogeneous" ${homogSel.filter==='heterogeneous'?'selected':''}>${bandTxt('heterogeneous')}</option></select></div></div>
- <label for="homogDistrict">${L('الحي','District')}</label><select id="homogDistrict" ${districts.length?'':'disabled aria-disabled="true"'}>${districts.length?districts.map(d=>`<option value="${esc(d.key)}" ${d.key===homogSel.key?'selected':''}>${esc(govDistrictLabel(d.district))} — ${fmt2(d.index)} (${bandTxt(d.band)}${d.thin_sample?', '+L('عينة رقيقة','thin'):''}, n=${d.n_listings})</option>`).join(''):`<option value="">${esc(typeof dcL==='function'?dcL('لا أحياء في هذا النطاق لهذه المدينة — غيّر النطاق أو المدينة.','No districts in this band for this city — change the band or city.','Aucun quartier dans cette bande pour cette ville — changez de bande ou de ville.','В этом диапазоне для этого города нет районов — измените диапазон или город.','该城市在此等级下没有街区——请更改等级或城市。','この都市のこのバンドには地区がありません。バンドか都市を変更してください。','이 도시의 이 등급에는 지구가 없습니다. 등급이나 도시를 바꾸세요.','Keine Stadtteile in diesem Band für diese Stadt — Band oder Stadt ändern.'):L('لا أحياء في هذا النطاق لهذه المدينة.','No districts in this band for this city.'))}</option>`}</select>
- <div class="result" aria-live="polite">${a?`<b>${esc(govCityLabel(a.city))} / ${esc(govDistrictLabel(a.district))}</b> — ${L('مؤشر التجانس','Homogeneity index')} <b>${fmt2(a.index)}</b> (${bandTxt(a.band)})${a.thin_sample?' — <span class="pill warn">'+L('عينة رقيقة — استرشادي فقط','Thin sample — indicative only')+'</span>':''}<br>
+ <label for="homogDistrict">${L('الحي','District')}</label><select id="homogDistrict" ${districts.length?'':'disabled aria-disabled="true"'}>${districts.length?districts.map(d=>`<option value="${esc(d.key)}" ${d.key===homogSel.key?'selected':''}>${esc(govDistrictLabel(d.district))} — ${fmt2(d.index)} (${esc(homogBandLabel(d))})</option>`).join(''):`<option value="">${esc(typeof dcL==='function'?dcL('لا أحياء في هذا النطاق لهذه المدينة — غيّر النطاق أو المدينة.','No districts in this band for this city — change the band or city.','Aucun quartier dans cette bande pour cette ville — changez de bande ou de ville.','В этом диапазоне для этого города нет районов — измените диапазон или город.','该城市在此等级下没有街区——请更改等级或城市。','この都市のこのバンドには地区がありません。バンドか都市を変更してください。','이 도시의 이 등급에는 지구가 없습니다. 등급이나 도시를 바꾸세요.','Keine Stadtteile in diesem Band für diese Stadt — Band oder Stadt ändern.'):L('لا أحياء في هذا النطاق لهذه المدينة.','No districts in this band for this city.'))}</option>`}</select>
+ <div class="result" aria-live="polite">${a?`<b>${esc(govCityLabel(a.city))} / ${esc(govDistrictLabel(a.district))}</b> — ${L('مؤشر التجانس','Homogeneity index')} <b>${fmt2(a.index)}</b> (${esc(homogBandLabel(a))})<br>
  ${comp(L('السعر','Price'),a.price_level)} · ${comp(L('خليط الأنواع','Type mix'),a.type_mix)} · ${comp(L('المستوى العمراني (بديل حصة الكمبوند)','Urban level (compound-share proxy)'),a.urban_level)}<br>
  ${L('وسيط سعر المتر','Median EGP/m²')}: ${a.price_level&&a.price_level.median_egp_per_sqm?fmt(a.price_level.median_egp_per_sqm):'—'} · n=${a.n_listings} · ${L('أساس أسعار طلب','asking-price basis')}`:L('لا مناطق في هذا النطاق لهذه المدينة.','No areas in this band for this city.')}</div></div>`;
  $('homogCity').addEventListener('change',e=>{homogSel.city=e.target.value;homogSel.key='';renderHomog();});
@@ -903,7 +964,7 @@ function renderExpansion(){
    `No solid donor in the city; the best city-wide comparables are shown (pool n=${x.poolN}) with no district bonus. Confidence low.`);
  else stmt=L(`امتناع مسبّب: تجمع المدينة بعد الحارس أقل من 20 إعلانًا — لا مماثلات موسَّعة ولا رقم مختلق.`,
    `Reasoned abstention: the guarded city pool is below 20 listings — no expanded comparables and no invented number.`);
- const homogLine=x.home?`<br>${L('منطقة التقييم (الحي) — مؤشر التجانس','Valuation area (district) — homogeneity index')} ${fmt2(x.home.index)} (${bandTxt(x.home.band)})${x.home.thin_sample?' — '+L('عينة رقيقة، التقدير أقل موثوقية لأن الحي قليل البيانات','thin sample, estimate less reliable because the district has little data'):''} · n=${x.home.n_listings}`:'';
+ const homogLine=x.home?`<br>${L('منطقة التقييم (الحي) — مؤشر التجانس','Valuation area (district) — homogeneity index')} ${fmt2(x.home.index)} (${esc(homogBandLabel(x.home))})${x.home.thin_sample?' — '+L('عينة رقيقة، التقدير أقل موثوقية لأن الحي قليل البيانات','thin sample, estimate less reliable because the district has little data'):''} · n=${x.home.n_listings}`:'';
  el.innerHTML=`<div class="panel" style="margin-top:16px"><h3>${L('توسيع المماثلات (قاعدة N=20)','Comparables expansion (N=20 rule)')}</h3>
  <p>${esc(stmt)}${homogLine}</p>
  ${x.displayed.length?`<p class="small">${L('الوسيط المقارن للصفوف المعروضة','Comparative median of displayed rows')}: <b>${fmt(x.compMedian)} ${L('جنيه/م²','EGP/m²')}</b> (${L('وسيط وسائط الصفوف، تعريف المنصة القائم','median of row medians, existing platform definition')}) · ${L('الثقة','Confidence')}: ${esc(x.confidence)}</p>
@@ -979,7 +1040,7 @@ function watchPrint(){
 }
 function renderAllApply(){
  captureGovSingle();
- try{if($('rentGov'))rentSel={gov:$('rentGov').value,city:$('rentCity').value,loc:$('rentLoc2').value,ptype:$('rentType').value,rooms:$('rentRooms2').value,area:parseFloat($('rentArea2').value),furn:$('rentFurn2').value};}catch(e){}
+ try{if($('rentGov'))rentSel={gov:$('rentGov').value,city:$('rentCity').value,loc:$('rentLoc2').value,ptype:$('rentType').value,rooms:$('rentRooms2').value,area:(typeof window!=='undefined'&&window.dcParseNum)?window.dcParseNum($('rentArea2').value):parseFloat($('rentArea2').value),furn:$('rentFurn2').value};}catch(e){}
  renderGov();renderStandards();renderRentSection();renderTypes();renderHomog();
  renderExpansion();renderFraCheck();renderMethodAdditions();
  const ma=$('applyMethodAdd'); if(ma)fillMethodAdd(ma);
@@ -989,7 +1050,7 @@ document.addEventListener('dc:lang',()=>setTimeout(renderAllApply,30));
 document.addEventListener('dc:clear-local',()=>{  /* D259: gov single cleared too; audit retained */
  govSingle={entity:govSingle.entity,ref:'',city:'New Cairo',district:'',compound:'',ptype:'Apartment',finishing:'Fully Finished',payment:'Cash',years:'',down:'',area:'',beds:'',baths:'',asking:''};
  govSingleLast=null;govSingleStale=false;govSingleRefusal='';govGuideNote='';govSinglePendingRestore=null;
- try{renderGov();}catch(e){}});
+ try{renderGov();}catch(e){console.warn('[render] renderGov failed:',e&&e.message||e)}});
 document.addEventListener('submit',e=>{
  if(e.target&&e.target.id==='valuationForm')setTimeout(()=>{renderExpansion();renderFraCheck();},250);
 });

@@ -1,8 +1,8 @@
 {
  "meta": {
   "title": "Homogeneity Index — Real Estate Compass price atlas",
-  "generated_by": "compute_homogeneity.py (reads data.json, never hand-typed)",
-  "source_file": "decision-compass-pages/data.json (demo platform, read-only)",
+  "generated_by": "computed from the platform data file, never hand-typed",
+  "source_file": "platform data file (demo platform, read-only)",
   "source_aggregates_rows": 471,
   "source_aggregates_listings_sum": 910,
   "model_trained_listings": 906,
@@ -26,7 +26,7 @@
   "price_score_formula": "100 * max(0, 1 - s/ln2), s = n-weighted std of log median price/sqm residuals after removing each type's mean log-price in the area",
   "type_score_formula": "100 * HHI, HHI = sum of squared listings shares by propertyType",
   "urban_score_formula": "100 * (p^2 + (1-p)^2), p = share of listings in a named compound",
-  "guide_reference": "RE-01 official guide (re01-official-guide-2026-12-10.md): homogeneous areas are the team's own methodology, must be clear and explainable, not bound to the administrative division; price map = average price per homogeneous area by use type"
+  "guide_reference": "RE-01 official guide: homogeneous areas are the team's own methodology, must be clear and explainable, not bound to the administrative division; price map = average price per homogeneous area by use type"
  },
  "areas": [
   {

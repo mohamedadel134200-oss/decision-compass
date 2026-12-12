@@ -46,13 +46,13 @@
 <header><div class="wrap">
   <h1>بوصلة العقار — توثيق واجهات برمجة التطبيقات</h1>
   <p>بوصلة العقار / Real Estate Compass · Backend API (<code>/api/v1</code>) · FastAPI + SQLite · المنصة الوطنية للذكاء العقاري والاستثماري · فريق بوصلة القرار (Decision Compass team)</p>
-  <p class="en">API Documentation — prepared 12 Dec 2026 from the backend code itself. Every endpoint below is cited to its file and line in VERIFICATION.md.</p>
+  <p class="en">API Documentation — prepared 12 Dec 2026 from the backend code itself. Every endpoint below was read from the backend code itself (file/line citations are kept in the team's internal verification record, not published with this demo).</p>
   <span class="tag">نموذج أولي للمرحلة الثانية — الخلفية غير منشورة · PHASE 2 PROTOTYPE — BACKEND NOT DEPLOYED</span>
 </div></header>
 
 <main>
 <nav class="toc" aria-label="Contents">
-  <a href="#status">حالة النشر</a><a href="#inventory">جرد المسارات</a><a href="#auth">المصادقة</a><a href="#limits">حدود المعدل</a><a href="#errors">الأخطاء</a><a href="#endpoints">النقاط الرئيسية</a><a href="#demo">العرض vs الخلفية</a><a href="#patch">خطة التصحيح</a><a href="#questions">أسئلة مفتوحة</a>
+  <a href="#status">حالة النشر</a><a href="#entities">الجهات الأربع</a><a href="#inventory">جرد المسارات</a><a href="#auth">المصادقة</a><a href="#limits">حدود المعدل</a><a href="#errors">الأخطاء</a><a href="#endpoints">النقاط الرئيسية</a><a href="#demo">العرض vs الخلفية</a><a href="#patch">خطة التصحيح</a><a href="#questions">أسئلة مفتوحة</a>
 </nav>
 
 <section id="status">
@@ -70,7 +70,7 @@
 
 <section id="inventory">
   <h2>جرد المسارات — Route inventory</h2>
-  <p><strong>106</strong> مسارات مزخرفة في الكود: <strong>89</strong> نقطة API ‏(88 تحت <code>/api/v1/*</code> + ‏<code>GET /health</code>) + ‏<strong>17</strong> صفحة HTML ثابتة يخدمها التطبيق نفسه. الجدول الكامل مع الاستشهاد بسطر الكود في <code>VERIFICATION.md</code>.</p>
+  <p><strong>106</strong> مسارات مزخرفة في الكود: <strong>89</strong> نقطة API ‏(88 تحت <code>/api/v1/*</code> + ‏<code>GET /health</code>) + ‏<strong>17</strong> صفحة HTML ثابتة يخدمها التطبيق نفسه. الجدول الكامل أدناه؛ الاستشهاد بسطر الكود محفوظ في سجل تحقق الفريق الداخلي وغير منشور مع هذا العرض.</p>
   <input class="filter" id="routeFilter" type="search" placeholder="ابحث في كل المسارات والنقاط… / Filter all routes &amp; endpoints…" aria-label="Filter all routes and endpoints">
   <p id="routeFilterEmpty" class="note" hidden>لا نتائج مطابقة في أي جدول أو قسم — جرّب كلمة أخرى. / No matches in any table or section — try another term.</p>
   <table id="routeTable">
@@ -205,7 +205,7 @@
 
 <section id="demo">
   <h2>العرض التقديمي مقابل الخلفية — Demo vs backend</h2>
-  <p>العرض العام (GitHub Pages) <strong>بلا APIs</strong>: تقييمه يعمل في المتصفح من <code>data.json</code> + <code>model.json</code> (<code>app.js:249</code>)، ولا توجد أي مكالمة <code>/api/</code> في شيفرته. تقديره المرجعي (القاهرة الجديدة 120م² = 5,686,502 جنيه) صادر عن النموذج المقطّر في المتصفح، <strong>لا</strong> عن <code>POST /api/v1/estimate</code> — فلا يُعرض رقم عرض كنتيجة خلفية ولا العكس. GitHub Pages لا يشغّل بايثون أو ML أو SQLite، لذلك هذه الخلفية قابلة نشر مستقلة.</p>
+  <p>العرض العام (GitHub Pages) <strong>بلا APIs</strong>: تقييمه يعمل في المتصفح من <code>data.json</code> + <code>model.json</code> (دالة التقييم في <code>app.js</code>)، ولا توجد أي مكالمة <code>/api/</code> في شيفرته. تقديره المرجعي (القاهرة الجديدة 120م² = 5,686,502 جنيه) صادر عن النموذج المقطّر في المتصفح، <strong>لا</strong> عن <code>POST /api/v1/estimate</code> — فلا يُعرض رقم عرض كنتيجة خلفية ولا العكس. GitHub Pages لا يشغّل بايثون أو ML أو SQLite، لذلك هذه الخلفية قابلة نشر مستقلة.</p>
   <p class="ok"><strong>ما هو جاهز للنشر:</strong> الكود كامل مع <code>Dockerfile</code> و<code>render.yaml</code> و<code>entrypoint.sh</code> واختبارات (48 دالة اختبار — لم تُنفَّذ هنا). <strong>ما ينقص النشر:</strong> حساب استضافة + نطاق (قرار محمد)، أسرار بيئة (مفتاحا الإدارة والاستقبال ≥24 حرفًا، RP ID/Origin للبصمة، الوكيل الموثوق)، بذرة <code>/data/listings.csv</code>، وخطة نسخ احتياطي لملف SQLite واحد — وتوقيع مختص ضرائب قبل تفعيل المساعد علنًا.</p>
 </section>
 
@@ -217,8 +217,8 @@
     <tbody>
       <tr><td>P1</td><td><strong>توحيد الحزمتين:</strong> نسخ <code>tax_copilot.py</code> إلى الحزمة المتكاملة (أو حذف مساعدها المضمّن القديم) حتى يتطابق سلوك <code>/assistant/ask</code>.</td><td>تطابق قسم المساعد + اختبارات copilot ‏9/9</td></tr>
       <tr><td>P2</td><td><strong>أُنجز في الكود (12 ديسمبر 2026):</strong> أُزيلت كلمة المرور المكتوبة في المصدر من حزمتي الخلفية؛ الإنشاء فقط من <code>NREIIP_DEMO_PASSWORD</code> (12 حرفًا على الأقل) وبدونها لا يُنشأ الحساب. المتبقي: حذف صفوف الحساب القديم من قاعدة البيانات المحلية واختبار دخان الخلفية.</td><td>لا كلمة مرور حرفية في المصدر؛ تنظيف قاعدة البيانات المحلية واختبار الدخان ما زالا معلّقين</td></tr>
-      <tr><td>P3</td><td><strong>إقلاع + اختبار دخان (مستحق):</strong> على جهاز مثبّت عليه <code>requirements.txt</code> — ‏pytest ثم curl للنقاط §6.1/6.4/6.5/6.6 + ‏<code>/health</code> + ‏<code>/openapi.json</code> ومقارنة قائمة المسارات الحية مع <code>VERIFICATION.md</code> (المتوقع 106).</td><td>سجل pytest + سجل دخان؛ أي اختلاف يُصحَّح في هذا التوثيق</td></tr>
-      <tr><td>P4</td><td><strong>مصفوفة اختبار لكل مجموعة مسارات</strong> (تقييم، عدالة، امتناع إيجار، أطلس، مساعد + حد 429، ضريبة، مصادقة، بيع، شهادة، استقبال، إدارة).</td><td>قائمة مسار ← اسم اختبار في <code>VERIFICATION.md</code></td></tr>
+      <tr><td>P3</td><td><strong>إقلاع + اختبار دخان (مستحق):</strong> على جهاز مثبّت عليه <code>requirements.txt</code> — ‏pytest ثم curl للنقاط §6.1/6.4/6.5/6.6 + ‏<code>/health</code> + ‏<code>/openapi.json</code> ومقارنة قائمة المسارات الحية مع سجل تحقق الفريق الداخلي (المتوقع 106).</td><td>سجل pytest + سجل دخان؛ أي اختلاف يُصحَّح في هذا التوثيق</td></tr>
+      <tr><td>P4</td><td><strong>مصفوفة اختبار لكل مجموعة مسارات</strong> (تقييم، عدالة، امتناع إيجار، أطلس، مساعد + حد 429، ضريبة، مصادقة، بيع، شهادة، استقبال، إدارة).</td><td>قائمة مسار ← اسم اختبار في سجل تحقق الفريق الداخلي</td></tr>
       <tr><td>P5</td><td><strong>ترقيم صفحات</strong> (<code>limit</code>/<code>offset</code>) لقوائم البيع واللقطات والكمبوندات والتنبيهات والإصدارات وKB — مع بقاء الافتراضيات كما هي.</td><td><code>?limit=2&amp;offset=2</code> يعيد الصفحة الثانية</td></tr>
       <tr><td>P6</td><td><strong>الإيجار:</strong> إما توصيل <code>rent_model.py</code> بمسار إعادة تدريب إداري موثق، أو حذفه — لا يبقى ملف نموذج موحٍ بلا استدعاء.</td><td>سلسلة استدعاء حية أو غياب الملف</td></tr>
       <tr><td>P7</td><td><strong>إبقاء <code>/docs</code> معطلًا في الإنتاج</strong> ونشر هذا التوثيق كمرجع عام بدلًا منه.</td><td>إقلاع إنتاجي: <code>/docs</code> ← 404</td></tr>

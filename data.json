@@ -361,6 +361,7 @@
     "The Strip Mall",
     "Track 10",
     "UniTower",
+    "Latvia Business Hub",
     "Vigor"
    ],
    "n": 73
@@ -1101,30 +1102,6 @@
     "cnt_school_2km": 14,
     "cnt_mall_3km": 5
    },
-   "Giza|Lake View": {
-    "n": 1,
-    "lat": 31.1731,
-    "lon": 29.9287,
-    "dist_transit_km": 164.07,
-    "dist_main_road_km": 0.33,
-    "dist_hospital_km": 0.18,
-    "dist_rail_km": 1.46,
-    "cnt_health_3km": 10,
-    "cnt_school_2km": 0,
-    "cnt_mall_3km": 2
-   },
-   "Giza|غير محدد": {
-    "n": 2,
-    "lat": 31.21911,
-    "lon": 29.96883,
-    "dist_transit_km": 165.93,
-    "dist_main_road_km": 1.68,
-    "dist_hospital_km": 1.45,
-    "dist_rail_km": 2.51,
-    "cnt_health_3km": 23,
-    "cnt_school_2km": 4,
-    "cnt_mall_3km": 4
-   },
    "Madinaty|Cairo Festival City": {
     "n": 1,
     "lat": 30.07456,
@@ -1773,18 +1750,6 @@
     "cnt_school_2km": 0,
     "cnt_mall_3km": 0
    },
-   "North Coast|Il Monte Galala": {
-    "n": 1,
-    "lat": 31.08155,
-    "lon": 28.12078,
-    "dist_transit_km": 291.49,
-    "dist_main_road_km": 1.35,
-    "dist_hospital_km": 31.45,
-    "dist_rail_km": 7.71,
-    "cnt_health_3km": 0,
-    "cnt_school_2km": 0,
-    "cnt_mall_3km": 0
-   },
    "North Coast|Jefaira": {
     "n": 1,
     "lat": 31.08155,
@@ -2243,18 +2208,6 @@
     "cnt_school_2km": 10,
     "cnt_mall_3km": 9
    },
-   "Giza": {
-    "n": 3,
-    "lat": 30.036785,
-    "lon": 31.191471,
-    "dist_transit_km": 165.28,
-    "dist_main_road_km": 0.47,
-    "dist_hospital_km": 0.45,
-    "dist_rail_km": 2.1,
-    "cnt_health_3km": 21,
-    "cnt_school_2km": 7,
-    "cnt_mall_3km": 2
-   },
    "Madinaty": {
     "n": 50,
     "lat": 30.08926,
@@ -2350,7 +2303,8 @@
    "cnt_mall_3km"
   ],
   "source": "OpenStreetMap (Geofabrik Egypt extract 2026-11-27), haversine",
-  "centre_note": "Documented city centre for Cairo (30.047737, 31.291323) and Giza (30.036785, 31.191471) is the existing bundle POI city centre (poi_centers city_cairo/city_giza), now used consistently in city_lat/city_lon, geo.city lat/lon and poi_centers. geo.city distance/count features are unchanged listing-profile values and were not recomputed."
+  "centre_note": "Documented city centre for Cairo (30.047737, 31.291323) is the existing bundle POI city centre, used consistently in city_lat/city_lon, geo.city lat/lon and poi_centers. Giza has NO geo.city profile (removed — see quality_note); its city_lat/city_lon centre is used only as the model latitude/longitude input with has_coords=0. geo.city distance/count features are unchanged listing-profile values and were not recomputed.",
+  "quality_note": "Geo quality note (12 Dec 2026): the three Giza listings were geocoded in Alexandria (~175 km away), so the Giza compound and city geo profiles were REMOVED rather than corrected with invented coordinates — Giza valuations now use missing (null) geo features and remain a thin n=3 sample. 'North Coast|Il Monte Galala' (an Ain Sokhna compound sharing Salt/Jefaira coordinates) was likewise removed; the Ain Sokhna profile remains. Exact duplicate compound coordinates kept as-is pending source verification (proximities for these pairs are shared, not independently located): Cairo|Sarai + Cairo|Zed (29.9655, 31.26934); North Coast|Hyde Park + North Coast|Zed (31.08924, 27.92652); North Coast|Jefaira + North Coast|Salt (31.08155, 28.12078); Sheikh Zayed|Lake View + Sheikh Zayed|Solana (30.05358, 30.86546)." 
  },
  "aggregates": [
   {
@@ -9010,7 +8964,8 @@
    "source_note": "Arab Finance infographic sourced to CBE"
   },
   {
-   "month": "2026-11-30",
+   "month": "2026-11",
+   "date": "2026-11-30",
    "usd_egp": "54.46",
    "basis": "end_of_day_cbe_market_average_sell_reported",
    "source_note": "Nabd Masr citing CBE site 30 Nov market average buy 54.36 sell 54.46; NBE site close buy 54.37 sell 54.47 updated 30 Nov 17:28"
@@ -9372,7 +9327,7 @@
   "listings": 906,
   "cities": 12,
   "portals": 4,
-  "compounds": 260,
+  "compounds": 261,
   "median_all": 69260,
   "median_latest_month": 62575,
   "latest_month": "2026-11",
@@ -57585,11 +57540,11 @@
     "high": 12000,
     "per_m2": null,
     "n": "15 contributors; some data estimated",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated."
+    "note": "Carried from an earlier collection; furnished/area not stated."
    },
    {
     "location": "Mansoura - outside centre",
@@ -57601,11 +57556,11 @@
     "high": 9000,
     "per_m2": null,
     "n": "15 contributors; some estimated",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated."
+    "note": "Carried from an earlier collection; furnished/area not stated."
    },
    {
     "location": "Mansoura - city centre",
@@ -57617,11 +57572,11 @@
     "high": 25000,
     "per_m2": null,
     "n": "15 contributors; some estimated",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated."
+    "note": "Carried from an earlier collection; furnished/area not stated."
    },
    {
     "location": "Mansoura - outside centre",
@@ -57633,11 +57588,11 @@
     "high": 12000,
     "per_m2": null,
     "n": "15 contributors; some estimated",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated."
+    "note": "Carried from an earlier collection; furnished/area not stated."
    },
    {
     "location": "Tanta - city centre",
@@ -57649,11 +57604,11 @@
     "high": 4000,
     "per_m2": null,
     "n": "26 entries, 5 contributors",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated. Very thin contributor base."
+    "note": "Carried from an earlier collection; furnished/area not stated. Very thin contributor base."
    },
    {
     "location": "Tanta - outside centre",
@@ -57665,11 +57620,11 @@
     "high": 2000,
     "per_m2": null,
     "n": "26 entries, 5 contributors",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated. Very thin."
+    "note": "Carried from an earlier collection; furnished/area not stated. Very thin."
    },
    {
     "location": "Tanta - city centre",
@@ -57681,11 +57636,11 @@
     "high": 10000,
     "per_m2": null,
     "n": "26 entries, 5 contributors",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated. Very thin."
+    "note": "Carried from an earlier collection; furnished/area not stated. Very thin."
    },
    {
     "location": "Tanta - outside centre",
@@ -57697,11 +57652,11 @@
     "high": 5000,
     "per_m2": null,
     "n": "26 entries, 5 contributors",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated. Very thin."
+    "note": "Carried from an earlier collection; furnished/area not stated. Very thin."
    },
    {
     "location": "Hurghada - city centre",
@@ -57713,11 +57668,11 @@
     "high": null,
     "per_m2": null,
     "n": "crowdsourced comparison page",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated. Tourist/seasonal market; no range captured round4."
+    "note": "Carried from an earlier collection; furnished/area not stated. Tourist/seasonal market; no range captured."
    },
    {
     "location": "Hurghada - outside centre",
@@ -57729,11 +57684,11 @@
     "high": null,
     "per_m2": null,
     "n": "crowdsourced",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated. Tourist/seasonal."
+    "note": "Carried from an earlier collection; furnished/area not stated. Tourist/seasonal."
    },
    {
     "location": "Hurghada - city centre",
@@ -57745,11 +57700,11 @@
     "high": null,
     "per_m2": null,
     "n": "crowdsourced",
-    "source": "Numbeo public pages via rent_by_rooms_round4.csv (not re-fetched round5)",
+    "source": "Numbeo public pages",
     "period": "past 18 months; last update 2026-11-20",
     "confidence": "low",
     "use": "citation_only_indicative",
-    "note": "Carried from round4; furnished/area not stated. Tourist/seasonal."
+    "note": "Carried from an earlier collection; furnished/area not stated. Tourist/seasonal."
    },
    {
     "location": "Hurghada - outside centre",
@@ -57761,11 +57716,11 @@
     "high": null,
     "per_m2": null,
     "n": "crowdsourced",
-    "source": "Numbeo comparison via rent_by_rooms_round4.csv",
+    "source": "Numbeo comparison pages",
     "period": "last update 2026-11-20",
     "confidence": "very_low",
     "use": "do_not_use",
-    "note": "Exceeds centre value; flagged round4 as unreliable outlier; retained only as flagged evidence, never use without local check"
+    "note": "Exceeds centre value; flagged as an unreliable outlier; retained only as flagged evidence, never use without local check"
    },
    {
     "location": "Fifth Settlement (New Cairo)",
@@ -58501,7 +58456,7 @@
     "period": "2026",
     "confidence": "no_data",
     "use": "none",
-    "note": "No public CBRE Egypt residential rent levels segmented by rooms/area/furnishing found in round5 search"
+    "note": "No public CBRE Egypt residential rent levels segmented by rooms/area/furnishing found in the public search"
    },
    {
     "location": "Giza Governorate (Marsad Omran)",
@@ -58529,7 +58484,7 @@
     "high": null,
     "per_m2": null,
     "n": "",
-    "source": "Round5 search 2026-12-03",
+    "source": "Public search 2026-12-03",
     "period": "2026",
     "confidence": "no_data",
     "use": "none",
@@ -58545,7 +58500,7 @@
     "high": null,
     "per_m2": null,
     "n": "",
-    "source": "Round5 search 2026-12-03",
+    "source": "Public search 2026-12-03",
     "period": "2026",
     "confidence": "no_data",
     "use": "none",

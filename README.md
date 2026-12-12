@@ -20,7 +20,7 @@
 
 ## المعمارية
 
-هذا المستودع هو **نسخة العرض العامة الثابتة** (Public Demo): HTML/CSS/JavaScript مع `data.json` و`model.json` و`kb.js`، ويعمل نموذج HistGradientBoosting مدمج داخل متصفح المستخدم مباشرة. لا توجد حسابات ولا بصمة ولا حفظ خادمي في نسخة العرض، وذلك بتصميم مقصود؛ لا تغادر مدخلاتك متصفحك.
+هذا المستودع هو **نسخة العرض العامة الثابتة** (Public Demo): HTML/CSS/JavaScript مع `app.js` و`apply.js` (مكتب الجهات/الإيجار/المعايير/التجانس) و`gov-bulk.js` (التقييم الجماعي) و`bundle.js` (طبقة الخريطة الحرارية/الطباعة/المساعد) و`kb.js` و`data.json` و`model.json` و`homogeneity-index.json` و`poi_services.json`، ويعمل نموذج HistGradientBoosting مدمج داخل متصفح المستخدم مباشرة. لا توجد حسابات ولا بصمة ولا حفظ خادمي في نسخة العرض، وذلك بتصميم مقصود؛ لا تغادر مدخلاتك متصفحك.
 
 توجد حزم خلفية منفصلة بلغة Python (FastAPI + SQLite) خارج هذا المستودع — تشمل الحسابات وتسجيل الدخول والبصمة وسوق البيع وطلبات الشراء والتنبيهات — وهي غير منشورة ولا منشّرة بعد، ولا تُدّعى هنا كوظائف عاملة.
 
@@ -28,7 +28,7 @@
 
 ## البيانات
 
-- **906 إعلانات منظفة** بأسعار معروضة (Asking Prices)، من 1,000 صف خام، في **12 مدينة** ومن **4 بوابات** وتشمل **260 كمبوندًا**.
+- **906 إعلانات منظفة** بأسعار معروضة (Asking Prices)، من 1,000 صف خام، في **12 مدينة** ومن **4 بوابات** وتشمل **261 كمبوندًا**.
 - صعيد مصر: **0 إعلانات** في البيانات الحالية، ويظهر كمنطقة بلا بيانات كافية لا كرقم مختلق.
 - وسيط سعر المتر: **69,260 جنيه/م²** لكل الإعلانات، و**62,575 جنيه/م²** لأحدث شهر (2026-11، ن=538).
 - الأساس دائمًا أسعار معروضة في الإعلانات، **ليست أسعار صفقات منفذة**.
@@ -135,7 +135,7 @@ Home, Government Workbench, Smart Real-Estate Valuation, Independent Monthly Ren
 
 ## Architecture
 
-This repository is the **public static demo**: HTML/CSS/JavaScript with `data.json`, `model.json` and `kb.js`, running a compact HistGradientBoosting model directly in the user's browser. There are no accounts, no fingerprint and no server storage in the demo, by design; your inputs never leave your browser.
+This repository is the **public static demo**: HTML/CSS/JavaScript with `app.js`, `apply.js` (government workbench / rent / standards / homogeneity), `gov-bulk.js` (bulk valuation), `bundle.js` (heatmap / print / assistant layer), `kb.js`, `data.json`, `model.json`, `homogeneity-index.json` and `poi_services.json`, running a compact HistGradientBoosting model directly in the user's browser. There are no accounts, no fingerprint and no server storage in the demo, by design; your inputs never leave your browser.
 
 Separate Python backend packages (FastAPI + SQLite) exist outside this repository — including accounts, login, fingerprint/passkey, the sale market, purchase requests and alerts — and are not published or deployed yet; they are not claimed here as working functions.
 
@@ -143,7 +143,7 @@ The interface runs in Arabic + 7 languages (English, Français, Русский, 
 
 ## Data
 
-- **906 cleaned listings** at asking prices, from 1,000 raw rows, across **12 cities** and **4 portals**, covering **260 compounds**.
+- **906 cleaned listings** at asking prices, from 1,000 raw rows, across **12 cities** and **4 portals**, covering **261 compounds**.
 - Upper Egypt: **0 listings** in the current data, shown as an area without sufficient data rather than an invented number.
 - Median price per m²: **EGP 69,260/m²** across all listings, and **EGP 62,575/m²** for the latest month (2026-11, n=538).
 - The basis is always asking prices in listings, **not executed transaction prices**.
@@ -236,7 +236,8 @@ The project is prepared for the IMPACT Hackathon for AI in public finance, run b
 ## مثال محسوب وشرائح الإيجار (موثق)
 
 - مثال: شقة القاهرة الجديدة 120 م² بسعر مطلوب 12,000,000 جنيه ← التقدير **5,686,502 جنيه** (النطاق 2,770,464–8,602,540؛ 47,388 جنيه/م²). الأساس أسعار معروضة لا صفقات منفذة.
-- شرائح الإيجار: 92 شريحة صالحة من أصل 107 تُنتج أرقامًا استرشادية موسومة بالدرجة (مرجعية/استشهادية) والمصدر والفترة؛ و15 صفًا مستبعدًا أبدًا. الإيجار لا يُشتق من سعر البيع.
+- شرائح الإيجار: 92 شريحة صالحة من أصل 107 تُنتج أرقامًا استرشادية موسومة بالدرجة (مرجعية أ/استشهادية ب) والمصدر والفترة؛ و15 صفًا مستبعدًا أبدًا ولا تظهر كأرقام. حقول الشريحة: الموقع، الغرف (`studio`، `1`، `2`، `3`، `4_plus`، `1-2`، `by_rooms`، `not_stated`)، نطاق المساحة (`under_150_m2`، `150_249_m2`، `250_m2_plus`، `75_100_m2`، `by_area_band`، `not_stated`)، التأثيث (`furnished`، `unfurnished`، `furnished_vs_unfurnished`، `not_stated`)، مع وسم المصدر والفترة والثقة. الإيجار لا يُشتق أبدًا من سعر البيع.
+- ملاحظة الأساس: التجميعات تغطي 910 إعلانات في 471 صف تجميع؛ والنموذج مدرّب على 906 إعلانات منظفة (فرق 4 إعلانات موثق في `basis_note` داخل `data.json`).
 
 
 ## ملاحظة المراحل والأقسام الحكومية

@@ -1,46 +1,22 @@
 /* ============================================================================
-   Bulk Valuation Prototype — Government Workbench (PREPARATION ONLY)
+   Bulk Valuation — Government Workbench (public demo layer)
    ----------------------------------------------------------------------------
-   Replicates the demo's valuation math EXACTLY. No retraining, no new
-   coefficients, no model change. Sources (read-only, demo folder untouched):
-     - predict()        <- app.js line 180 (verbatim logic)
-     - catCode()        <- app.js line 178 (verbatim logic)
-     - geoProfile()     <- app.js line 179 (verbatim logic)
-     - buildFeatures()  <- app.js lines 181-186 (same field mapping; the
-                           form reads are replaced by CSV-row reads)
-     - range            <- app.js line ~306: q = BMODEL.range_relative_q
-                           (0.5128); low = max(est*(1-q), est*0.02);
-                           high = est*(1+q)
-     - rounding         <- app.js: fmt = Math.round(n).toLocaleString(...)
-     - validation       <- app.js valuation submit handler: area 20-2000;
-                           installment years 1-30 + down >0-100 when not
-                           Cash; beds/baths: whole numbers 0-20 only —
-                           fractional, negative or >20 refused with the
-                           entered value stated (D255, no silent clamp).
-                           Arabic district labels resolve to the canonical
-                           district of the same city (D253); files over
-                           5,000 data rows are refused before valuation
-                           with split guidance (D256).
-   - reviews          <- keyed by row (file name + ref + data-row index) so
-                           duplicate referenceIds can never overwrite each
-                           other, and a stored decision is restored only
-                           when the row's estimate still matches (R1-1:
-                           a different file reusing ref+row must never
-                           inherit another row's approval/flag);
-                           results + operator persist in localStorage and
-                           are restored on reload (A-6).
-   - audit trail      <- append-only in the UI: there is NO clear-audit
-                           control (A-4); every event is recorded, incl.
-                           file rejections.
-   - export           <- one CSV: valued rows AND refused rows (with
-                           reasons), plus asking price + asking deviation
-                           (A-7); the audit JSON includes its own
-                           export-audit event.
-   Model file: model.json (browser-compact-hist-gradient-boosting, 906 rows,
-   baseline 16.088976022339725, target log1p(priceEgp), basis: asking
-   listings, NOT executed transactions).
-   Data file: data.json (city_lat/city_lon, geo profiles, options, aggregates).
-   Both files are COPIES in this folder; the demo folder is never touched.
+   Valuation math mirrors app.js exactly (predict / catCode / geoProfile /
+   feature mapping / range q=0.5128 from model.json). No retraining, no new
+   coefficients, no model change. Model: compact HistGradientBoosting,
+   906 cleaned asking-price listings (NOT executed transactions).
+   Validation mirrors the citizen form: area 20-2000; installment years
+   1-30 + down >0-100 when not Cash; beds/baths whole numbers 0-20 (D255);
+   Arabic district labels resolve within the same city (D253); files over
+   5,000 data rows refused before valuation (D256); city-name district
+   artifacts explicitly labelled (D292). One canonical payment vocabulary everywhere —
+   Cash / Installment / Cash or Installment; legacy spellings normalise
+   (D275/D281) so no valued row vanishes on export or reload.
+   Reviews are keyed per row (file + ref + row index + input fingerprint);
+   restored rows are fully revalidated and recomputed, never trusted
+   (D257/D294). Audit trail is append-only in the UI (no clear control).
+   Export: valued + refused rows with provenance; formula-neutralised CSV
+   with numeric cells (incl. negative deviation) kept numeric (D282).
    ========================================================================== */
 'use strict';
 /* Adapted for staging apply: wrapped in IIFE, platform DATA/MODEL globals, gov* ids, dc-gov-bulk-* storage keys. Valuation math unchanged from the verified prototype. */
@@ -60,7 +36,15 @@ const CITY_AR_FALLBACK = {'New Cairo':'القاهرة الجديدة','Cairo':'�
 const TYPE_AR = {Apartment:'شقة',Villa:'فيلا',Chalet:'شاليه',Townhouse:'تاون هاوس','Twin House':'توين هاوس',Duplex:'دوبلكس',Studio:'استوديو',Penthouse:'بنتهاوس','Hotel Apartment':'شقة فندقية',Commercial:'تجاري',Medical:'طبي',iVilla:'آي فيلا','Compound Project':'مشروع كمبوند',Building:'مبنى',Industrial:'صناعي',Hotel:'فندقي مستقل',Land:'أرض'};
 const TYPE_N = {Apartment:521,Villa:117,Chalet:80,Townhouse:51,'Compound Project':44,Commercial:26,'Twin House':20,Duplex:18,Studio:9,Penthouse:5,'Hotel Apartment':5,Medical:4,iVilla:4,Building:1,Industrial:0,Hotel:0};  // D224: thin-type disclosure
 const MODEL_TYPES = ['Apartment','Chalet','Commercial','Compound Project','Duplex','Hotel Apartment','Medical','Penthouse','Studio','Townhouse','Twin House','Villa','iVilla'];
-function cityLabel(c){ if (lang !== 'ar') return c; return (BDATA && BDATA.city_ar && BDATA.city_ar[c]) || CITY_AR_FALLBACK[c] || c; }
+function cityLabelAr(c){
+  if (BDATA && BDATA.city_ar && BDATA.city_ar[c]) return BDATA.city_ar[c];
+  if (CITY_AR_FALLBACK[c]) return CITY_AR_FALLBACK[c];
+  /* D269: uncovered cities (Aswan, Luxor, ...) also display in Arabic in
+     Arabic mode — resolve through the governorate city lists. */
+  try { for (const list of Object.values((BDATA && BDATA.cities_by_gov) || {})){
+    const hit = (list || []).find(x => x && x.en === c); if (hit && hit.ar) return hit.ar; } } catch(e){}
+  return c; }
+function cityLabel(c){ return lang === 'ar' ? cityLabelAr(c) : c; }
 function districtLabel(d){
   if (!d || lang !== 'ar') return d || '';
   try { for (const list of Object.values((BDATA && BDATA.districts_by_city) || {})){ const hit = (list || []).find(x => x.en === d); if (hit) return hit.ar; } } catch(e){}
@@ -242,7 +226,7 @@ const canonOf = (list, v) => list.find(x => x.toLowerCase() === String(v).toLowe
 const AR_VALUES = {  // R4: Arabic value aliases -> canonical model values
   propertyType:{'شقة':'Apartment','فيلا':'Villa','شاليه':'Chalet','دوبلكس':'Duplex','تاون هاوس':'Townhouse','توين هاوس':'Twin House','بنتهاوس':'Penthouse','استوديو':'Studio','شقة فندقية':'Hotel Apartment'},
   finishingStatus:{'تشطيب كامل':'Fully Finished','سوبر لوكس':'Super Lux','نصف تشطيب':'Semi-Finished','بدون تشطيب':'Core & Shell','على الطوب':'Core & Shell'},
-  paymentMethod:{'كاش':'Cash','تقسيط':'Installment'}
+  paymentMethod:{'كاش':'Cash','نقدي':'Cash','تقسيط':'Installment','كاش أو تقسيط':'Cash or Installment','نقدي أو تقسيط':'Cash or Installment'}
 };
 function canonCity(v){
   if (v in BDATA.city_lat) return v;
@@ -273,7 +257,7 @@ function resolveDistrict(city, district){
       const labels = [];
       for (const lst of Object.values(BDATA.districts_by_city || {}))
         for (const x of (lst || [])) if (x && x.en === d && x.ar) labels.push(x.ar);
-      try { if (typeof districtAr === 'function') labels.push(districtAr(d)); } catch(e){}
+      try { if (typeof districtAr === 'function') labels.push(districtAr(d)); } catch(e){ if (typeof dcWarnOnce === 'function') dcWarnOnce('district-label', e); }
       for (const l of labels){
         if (l && !(l in exact)) exact[l] = d;
         const nl = normAr(l); if (nl && !(nl in norm)) norm[nl] = d;
@@ -294,8 +278,26 @@ function headerIndex(header){
 }
 
 /* ------------------------------------------------------------------ validation (mirrors the demo submit handler) */
+/* D275/D281: one canonical payment vocabulary in every door. */
+const canonPayment = v => ({ 'Installments':'Installment', 'Cash or Installments':'Cash or Installment' }[v] || v);
+const PAYMENT_OK = ['Cash','Installment','Cash or Installment'];
+/* D292/D347: city-name district artifacts are LABELLED with a warning in
+   bulk (valued as-is; refusal would change the verified 15/12 fixture and
+   remains Mohamed's open decision). Madinaty/Mostakbal City under New Cairo
+   remain allowed, matching the citizen guard; El Mandara only
+   Alexandria/North Coast; Sawari/Sawary only Alexandria (citizen mirror).
+   District equal to its own city is the same city-name artifact in every
+   door: hidden from citizen/gov-single selectable lists (D236), labelled
+   with a warning and valued in bulk. */
+function isArtifactDistrict(city, district){
+  if (!district) return false;
+  if (district === 'El Mandara') return !(city === 'Alexandria' || city === 'North Coast');
+  if (district === 'Sawari' || district === 'Sawary') return city !== 'Alexandria';
+  if (city === 'New Cairo' && (district === 'Madinaty' || district === 'Mostakbal City')) return false;
+  return COVERED_CITIES.includes(district); /* D347 own-city included */
+}
 const bi = (ar, en) => ({ ar, en });  // R3: row notes/reasons stored bilingually so the AR/EN toggle re-renders them
-const biText = v => (v && typeof v === 'object') ? (v[lang] || v.ar || '') : String(v ?? '');
+const biText = v => (v && typeof v === 'object') ? (v[document.documentElement.lang] || v[lang] || v.en || v.ar || '') : String(v ?? ''); /* D336 */
 function validateRow(raw, idx){
   const ref = raw.referenceid || ('ROW-' + (idx + 1));
   const notes = [];
@@ -305,21 +307,45 @@ function validateRow(raw, idx){
   if (!raw.city) return refuse(bi('المدينة مفقودة.', 'City missing.'));
   const city = canonCity(raw.city.trim());
   if (!city) return { ok:false, ref, input:raw, reason: bi(
-    'مدينة خارج تغطية النموذج: ' + raw.city + '. المدن المغطاة (12 مدينة): ' + coveredCitiesText() + '. لا رقم لهذه المدينة — تُحال إلى تقييم ميداني/لجنة.',
+    'مدينة خارج تغطية النموذج: ' + cityLabelAr(raw.city.trim()) + '. المدن المغطاة (12 مدينة): ' + coveredCitiesText() + '. لا رقم لهذه المدينة — تُحال إلى تقييم ميداني/لجنة.',
     'City outside model coverage: ' + raw.city + '. Covered cities (12): ' + coveredCitiesText() + '. No number for this city — refer to field/committee valuation.') };
   // district — empty = unspecified (demo default 'غير محدد'); given value must exist for that city
   let district = (raw.district || '').trim();
   if (district === 'غير محدد') district = '';  // A-2: the demo's own default district — same as empty
   if (!district) notes.push(bi('الحي فارغ/غير محدد — استُخدم الافتراضي: غير محدد.', 'District empty/unspecified — default used: unspecified.'));
+  if (district === 'Sawari') district = 'Sawary'; /* D347 spelling alias, artifact guard below */
   if (district && BDATA.options[city]){
     const dc = resolveDistrict(city, district);  // D253: English or Arabic label, same city only
     if (dc) district = dc;
   }
-  if (district && !(BDATA.options[city] && BDATA.options[city].districts.includes(district)))
+  /* D381: an Arabic label of an artifact district (e.g. صواري) resolves to its
+     canonical name for the artifact check, exactly as the English spelling
+     does; ordinary other-city districts still refuse below. */
+  if (district && !(BDATA.options[city] && BDATA.options[city].districts.includes(district))){
+    const _cc = canonCity(district);
+    if (_cc && isArtifactDistrict(city, _cc)) district = _cc;
+    else for (const _oc of Object.keys(BDATA.options || {})){
+      if (_oc === city) continue;
+      const _dc = resolveDistrict(_oc, district);
+      if (_dc && isArtifactDistrict(city, _dc)){ district = _dc; break; }
+    }
+  }
+  const _knownSomewhere = district && BDATA && Object.values(BDATA.options || {}).some(o => (o.districts || []).includes(district));
+  if (district && !(BDATA.options[city] && BDATA.options[city].districts.includes(district))
+      && !(isArtifactDistrict(city, district) && _knownSomewhere)) /* D347: artifact labelled/valued, not unknown-refused */
     return refuse(bi('حي غير معروف في هذه المدينة: ', 'Unknown district for this city: '), district);
+  if (district && isArtifactDistrict(city, district))  // D292: labelled, not silently accepted.
+    // (Refusal would change the verified 15 valued / 12 refused fixture,
+    // whose REF-012 carries district "Cairo" under Mostakbal City; the row
+    // is valued with an explicit artifact warning instead — see FIX-REPORT.)
+    notes.push(district === city
+      ? bi('تنبيه: الحي «' + district + '» هو اسم المدينة نفسه (أثر تصنيف تخفيه واجهتا المواطن والفردي الحكومي)؛ قُيّم الصف كما هو مع هذا التحذير — راجع الحي قبل الاعتماد.',
+           'Warning: district “' + district + '” is the city name itself (a classification artifact the citizen and gov-single forms hide); the row was valued as-is with this warning — verify the district before approval.')
+      : bi('تنبيه: الحي «' + district + '» منسوب في البيانات الأصلية إلى مدينة أخرى (أثر تصنيف تخفيه واجهتا المواطن والفردي الحكومي)؛ قُيّم الصف كما هو مع هذا التحذير — راجع الحي قبل الاعتماد.',
+           'Warning: district “' + district + '” is attributed in the source data to another city (a classification artifact the citizen and gov-single forms hide); the row was valued as-is with this warning — verify the district before approval.'));
   // compound — empty/غير محدد = unspecified (R2); any compound outside
   // BDATA.top_compounds is valued as 'أخرى' by catCode — including compounds
-  // that ARE in the city list (230 of 260) — so the note must fire for every
+  // that ARE in the city list (231 of 261) — so the note must fire for every
   // non-top compound, not only unlisted ones (R3).
   let compound = (raw.compound || '').trim();
   if (compound === 'غير محدد') compound = '';
@@ -357,12 +383,13 @@ function validateRow(raw, idx){
   // payment — empty/غير محدد = Cash; unknown = refuse; installment rules mirror the demo
   let pay = (raw.paymentmethod || '').trim();
   if (!pay || pay === 'غير محدد'){ pay = 'Cash'; notes.push(bi('طريقة الدفع فارغة/غير محددة — استُخدم الافتراضي: كاش.', 'Payment method empty/unspecified — default used: Cash.')); }
-  else { pay = AR_VALUES.paymentMethod[pay] || canonOf(Object.keys(BMODEL.cat_maps.paymentMethod), pay) || pay;
-    if (!(pay in BMODEL.cat_maps.paymentMethod)) return refuse(bi('طريقة دفع غير معروفة: ', 'Unknown payment method: '), pay); }
+  else { pay = AR_VALUES.paymentMethod[pay] || (/^cash\s*\/\s*installments?$/i.test(pay) ? 'Cash or Installment' : null) || canonOf(Object.keys(BMODEL.cat_maps.paymentMethod), pay) || pay; /* D337 Cash/Installment canonical */
+    if (!(pay in BMODEL.cat_maps.paymentMethod)) return refuse(bi('طريقة دفع غير معروفة: ', 'Unknown payment method: '), pay);
+    pay = canonPayment(pay); }  // D275/D281: Installments -> Installment etc.
   const years = raw.installmentyears === '' ? 0 : numVal(raw.installmentyears);
   const down = raw.downpaymentpercent === '' ? 0 : numVal(raw.downpaymentpercent);
   if (pay !== 'Cash'){
-    if (!(years >= 1 && years <= 30)) return refuse(bi('سنوات التقسيط غير صالحة مع الدفع بالتقسيط (يجب 1–30): ', 'Installment years invalid with installment payment (must be 1–30): '), raw.installmentyears);
+    if (!(Number.isInteger(years) && years >= 1 && years <= 30)) return refuse(bi('سنوات التقسيط غير صالحة مع الدفع بالتقسيط (يجب سنوات صحيحة 1–30): ', 'Installment years invalid with installment payment (must be whole years 1–30): '), raw.installmentyears);
     if (!(down > 0 && down <= 100)) return refuse(bi('نسبة المقدم غير صالحة مع الدفع بالتقسيط (يجب >0–100): ', 'Down-payment % invalid with installment payment (must be >0–100): '), raw.downpaymentpercent);
   } else if ((raw.installmentyears !== '' && years !== 0) || (raw.downpaymentpercent !== '' && down !== 0)){
     notes.push(bi('سنوات/مقدم التقسيط تُجاهلت لأن الدفع كاش (كما في المنصة).', 'Installment years/down ignored because payment is Cash (as in the demo).'));
@@ -393,6 +420,8 @@ function validateRow(raw, idx){
     // a reason (leave the field empty if unknown); never a -100% deviation.
     if (!isFinite(asking) || asking <= 0) return refuse(bi('السعر المطلوب/المصرّح به يجب أن يكون أكبر من صفر أو يُترك فارغًا (المُدخل: ', 'Asking/declared price must be above zero or left empty (entered: '), raw.askingprice + ')');
   }
+  notes.push((typeof window !== 'undefined' && window.dcAreaModelNoteTexts) ? Object.assign({}, window.dcAreaModelNoteTexts)
+    : bi('تنبيه نموذج: نموذج شجري — قد يثبت التقدير عند المساحات الكبيرة (تشبّع) بدل الزيادة المنتظمة؛ لا يُقرأ سعر المتر عندها كسعر خطي.', 'Model note: a tree model — the estimate can stay flat at large areas (saturation) instead of rising steadily; the per-m² figure there is not a linear price.')); /* D336 */
   return { ok:true, ref, notes, row: {
     city, district, compound, propertyType: ptype, finishingStatus: fin,
     paymentMethod: pay, installmentYears: years, downPaymentPercent: down,
@@ -432,11 +461,15 @@ function audit(action, ref, detail){
 }
 function loadAudit(){  // R4: a corrupted/non-array store must never crash boot
   try { const v = JSON.parse(localStorage.getItem('dc-gov-bulk-audit-v1') || '[]');
-    auditTrail = Array.isArray(v) ? v.filter(e => e && typeof e === 'object'
-      && typeof e.ts === 'string' && typeof e.action === 'string').map(e => ({
-        ts:e.ts, operator: typeof e.operator === 'string' && e.operator && e.operator !== 'operator' ? e.operator : 'مشغّل غير مسمّى (unnamed operator)', action:e.action,
-        ref: typeof e.ref === 'string' ? e.ref : '', detail: typeof e.detail === 'string' ? e.detail : '',
-        detailAr: typeof e.detailAr === 'string' ? e.detailAr : (typeof e.detail === 'string' ? e.detail : '') })) : []; }
+    /* D294: full entry validation like valued rows — parseable timestamp,
+       known action vocabulary, every string length-capped. */
+    const ACTIONS = ['run','file-rejected','approve','flag','export-results','export-audit','single-valuation','single-added-to-queue'];
+    const cap = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+    auditTrail = Array.isArray(v) ? v.filter(e => e && typeof e === 'object' && !Array.isArray(e)
+      && typeof e.ts === 'string' && e.ts.length <= 64 && !isNaN(Date.parse(e.ts)) && ACTIONS.includes(e.action)).slice(-5000).map(e => ({
+        ts:e.ts, operator: cap(e.operator, 200) && e.operator !== 'operator' ? cap(e.operator, 200) : 'مشغّل غير مسمّى (unnamed operator)', action:e.action,
+        ref: cap(e.ref, 200), detail: cap(e.detail, 2000),
+        detailAr: cap(e.detailAr, 2000) || cap(e.detail, 2000) })) : []; }
   catch(e){ auditTrail = []; }
 }
 function rowFingerprint(r){ return JSON.stringify(r.input || {}); }
@@ -462,8 +495,10 @@ function loadReviews(){
     // file AND the same estimate — a different file (or an edited file)
     // reusing ref+row must never inherit another row's approval/flag.
     valuedRows.forEach(r => { const sv = byKey[r.key];
-      if (sv && (sv.fp === undefined || sv.fp === rowFingerprint(r)) && (sv.estimate === undefined || sv.estimate === r.estimate)){ r.status = sv.status; r.flagReason = sv.flagReason || ''; } });
-  } catch(e){}
+      if (sv && typeof sv === 'object' && (sv.fp === undefined || sv.fp === rowFingerprint(r)) && (sv.estimate === undefined || sv.estimate === r.estimate)){
+        r.status = ['pending','approved','flagged'].includes(sv.status) ? sv.status : 'pending'; /* D342 whitelist */
+        r.flagReason = typeof sv.flagReason === 'string' ? sv.flagReason.slice(0, 500) : ''; } });
+  } catch(e){ console.warn('[state] review restore failed:', e && e.message || e); }
 }
 /* A-6: persist the run itself (results + operator) so the queue survives reload. */
 function saveResults(){
@@ -482,15 +517,17 @@ function validateStoredInput(inp){
   if (!inp || typeof inp !== 'object' || Array.isArray(inp)) return null;
   if (typeof inp.city !== 'string' || !COVERED_CITIES.includes(inp.city)) return null;
   if (typeof inp.propertyType !== 'string' || !MODEL_TYPES.includes(inp.propertyType)) return null;
-  const district = typeof inp.district === 'string' ? inp.district : null;
+  const district = (typeof inp.district === 'string' && inp.district.length <= 200) ? (inp.district === 'Sawari' ? 'Sawary' : inp.district) : null; /* D347 alias */
   if (district === null) return null;
-  if (district && BDATA && BDATA.options[inp.city] && !BDATA.options[inp.city].districts.includes(district)) return null;
-  if (typeof inp.compound !== 'string') return null;
+  if (district && BDATA && BDATA.options[inp.city] && !BDATA.options[inp.city].districts.includes(district)
+      && !(isArtifactDistrict(inp.city, district) && Object.values(BDATA.options || {}).some(o => (o.districts || []).includes(district)))) return null; /* D347 restore parity */
+  if (typeof inp.compound !== 'string' || inp.compound.length > 200) return null; /* D348 */
   if (!FINISHING_OK.includes(inp.finishingStatus)) return null;
-  if (!['Cash','Installment'].includes(inp.paymentMethod)) return null;
+  const payCanon = canonPayment(inp.paymentMethod);  // D275: legacy spellings restore, never vanish
+  if (!PAYMENT_OK.includes(payCanon)) return null;
   const years = num(inp.installmentYears), down = num(inp.downPaymentPercent);
   if (years === null || down === null || years < 0 || years > 30 || down < 0 || down > 100) return null;
-  if (inp.paymentMethod !== 'Cash' && (!(years >= 1 && years <= 30) || !(down > 0 && down <= 100))) return null;
+  if (payCanon !== 'Cash' && (!(Number.isInteger(years) && years >= 1 && years <= 30) || !(down > 0 && down <= 100))) return null;
   const area = num(inp.areaSqm);
   if (area === null || area < 20 || area > 2000) return null;
   const beds = (inp.bedrooms === null || inp.bedrooms === undefined) ? 3 : num(inp.bedrooms);
@@ -500,7 +537,7 @@ function validateStoredInput(inp){
   const asking = (inp.askingPrice === null || inp.askingPrice === undefined) ? null : num(inp.askingPrice);
   if (inp.askingPrice !== null && inp.askingPrice !== undefined && (asking === null || asking <= 0)) return null;
   return { city: inp.city, district, compound: inp.compound, propertyType: inp.propertyType,
-    finishingStatus: inp.finishingStatus, paymentMethod: inp.paymentMethod,
+    finishingStatus: inp.finishingStatus, paymentMethod: payCanon,
     installmentYears: years, downPaymentPercent: down, areaSqm: area,
     bedrooms: beds, bathrooms: baths, askingPrice: asking };
 }
@@ -514,49 +551,86 @@ function recomputeStored(inp){  // shared with apply.js gov-single restore (D257
 function sanitizeStoredRow(r){
   const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
   if (!r || typeof r !== 'object' || !r.input || typeof r.input !== 'object') return null;
-  if (typeof r.ref !== 'string' || !r.ref) return null;
+  if (typeof r.ref !== 'string' || !r.ref || r.ref.length > 200) return null; /* D348 */
   if (!['pending','approved','flagged'].includes(r.status)) return null;
   if (!Array.isArray(r.notes)) return null;
+  /* D348/D379: over-cap notes truncate below, never wholesale-reject the row */
   const notes = [];
-  for (const n of r.notes){
-    if (typeof n === 'string') notes.push(n);
-    else if (n && typeof n === 'object' && typeof n.ar === 'string' && typeof n.en === 'string') notes.push({ ar:n.ar, en:n.en });
+  for (const n of r.notes.slice(0, 50)){
+    if (typeof n === 'string'){ if (n.length > 2000) return null; notes.push(n); }
+    else if (n && typeof n === 'object' && typeof n.ar === 'string' && typeof n.en === 'string'){
+      const o = {}; for (const k of ['ar','en','fr','ru','zh','ja','ko','de'])
+        if (typeof n[k] === 'string'){ if (n[k].length > 2000) return null; o[k] = n[k]; }
+      notes.push(o); }
     else return null;
+  }
+  /* D336: restored/exported rows always carry the saturation disclosure. */
+  const _isSat = n => /تشبّع|saturation|Sättigung|饱和|飽和|포화|насыщение/i.test(typeof n === 'string' ? n : (n.ar || '') + (n.en || ''));
+  const _hasSat = notes.some(_isSat);
+  if (notes.length > (_hasSat ? 49 : 48)) notes.length = _hasSat ? 49 : 48; /* D379: room for saturation + restore notice */
+  /* D406: truncation itself can drop the saturation note (exactly 50 notes,
+     saturation last at index 49) — re-check after the cut and re-add it,
+     reserving room for the restore notice pushed below (total stays <=50). */
+  if (!notes.some(_isSat)) {
+    if (notes.length > 48) notes.length = 48;
+    notes.push((typeof window !== 'undefined' && window.dcAreaModelNoteTexts) ? Object.assign({}, window.dcAreaModelNoteTexts)
+      : { ar:'تنبيه نموذج: نموذج شجري — قد يثبت التقدير عند المساحات الكبيرة (تشبّع) بدل الزيادة المنتظمة؛ لا يُقرأ سعر المتر عندها كسعر خطي.',
+          en:'Model note: a tree model — the estimate can stay flat at large areas (saturation) instead of rising steadily; the per-m² figure there is not a linear price.' });
   }
   const rec = recomputeStored(r.input);  // null when model not ready or any field invalid
   if (!rec) return null;
   const storedEst = num(r.estimate);
-  let status = r.status, flagReason = typeof r.flagReason === 'string' ? r.flagReason : '';
+  let status = r.status, flagReason = typeof r.flagReason === 'string' ? r.flagReason.slice(0, 500) : '';
   if (storedEst === null || Math.abs(Math.round(storedEst) - rec.estimate) > 1){
     if (status !== 'pending'){ status = 'pending'; flagReason = ''; }
     notes.push({ ar:'تنبيه استعادة: التقدير المحفوظ لم يطابق إعادة الحساب من المدخلات المحفوظة، فاستُبدل بالقيمة المعاد حسابها وأُعيدت حالة المراجعة إلى «بانتظار المراجعة».',
                  en:'Restore notice: the stored estimate did not match recomputation from the stored inputs, so it was replaced by the recomputed value and review status was reset to pending.' });
   }
   const str = v => (typeof v === 'string' ? v : '');
-  return { key: str(r.key) || ('stored|' + r.ref), ref: r.ref, input: rec.input,
+  return { key: (str(r.key) || ('stored|' + r.ref)).slice(0, 500), ref: r.ref, input: rec.input,
     estimate: rec.estimate, low: rec.low, high: rec.high, ppsqm: rec.ppsqm,
     reliability: rec.reliability, notes, status, flagReason,
     askingDev: rec.askingDev,
     source: r.source === 'single' ? 'single' : 'bulk',
-    entity: str(r.entity), entityEn: str(r.entityEn), operator: str(r.operator),
-    runAt: str(r.runAt), sourceFile: str(r.sourceFile) };
+    entity: str(r.entity).slice(0,200), entityEn: str(r.entityEn).slice(0,200), operator: str(r.operator).slice(0,200),
+    runAt: str(r.runAt).slice(0,64), sourceFile: str(r.sourceFile).slice(0,300) };  // D294 length caps
 }
 function loadResults(){
   try {
     const saved = JSON.parse(localStorage.getItem('dc-gov-bulk-results-v1') || 'null');
     if (!saved || !Array.isArray(saved.valuedRows)) return false;
     // D209: invalid rows are dropped, valid rows keep working; ranges recomputed.
-    valuedRows = saved.valuedRows.map(sanitizeStoredRow).filter(Boolean);
-    refusedRows = Array.isArray(saved.refusedRows) ? saved.refusedRows.filter(r =>
-      r && typeof r === 'object' && typeof r.ref === 'string' && r.input && typeof r.input === 'object'
-      && (typeof r.reason === 'string' || (r.reason && typeof r.reason.ar === 'string' && typeof r.reason.en === 'string'))
-    ).map(r => ({ ref:r.ref, input:r.input, reason:r.reason,
-      entity: typeof r.entity === 'string' ? r.entity : '', entityEn: typeof r.entityEn === 'string' ? r.entityEn : '',
-      operator: typeof r.operator === 'string' ? r.operator : '', runAt: typeof r.runAt === 'string' ? r.runAt : '',
-      sourceFile: typeof r.sourceFile === 'string' ? r.sourceFile : '', source:'bulk' })) : [];
-    duplicateRefs = Array.isArray(saved.duplicateRefs) ? saved.duplicateRefs.filter(x => typeof x === 'string') : [];
-    runFileName = typeof saved.fileName === 'string' ? saved.fileName : '';
-    runAt = typeof saved.runAt === 'string' ? saved.runAt : '';
+    valuedRows = saved.valuedRows.slice(0, 10000).map(sanitizeStoredRow).filter(Boolean); /* D348 */
+    /* D294: refused rows restored with full validation (D257 pattern) —
+       whitelisted input keys with capped string values, capped reason and
+       provenance strings; anything else is dropped, never rendered/exported. */
+    const _capS = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+    const _INPUT_KEYS = ['referenceid','city','district','compound','propertytype','finishingstatus','paymentmethod','installmentyears','downpaymentpercent','areasqm','bedrooms','bathrooms','askingprice'];
+    const _cleanRefused = r => {
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+      if (typeof r.ref !== 'string' || !r.ref || r.ref.length > 200) return null;
+      if (!r.input || typeof r.input !== 'object' || Array.isArray(r.input)) return null;
+      const input = {};
+      for (const k of _INPUT_KEYS){ const v = r.input[k];
+        if (v === undefined) continue;
+        if (typeof v !== 'string' || v.length > 500 || /[<>\u0000-\u001F\u007F]/.test(v)) return null;
+        input[k] = v; }
+      let reason = null;
+      if (typeof r.reason === 'string' && r.reason.length <= 2000) reason = r.reason;
+      else if (r.reason && typeof r.reason.ar === 'string' && typeof r.reason.en === 'string'
+               && r.reason.ar.length <= 2000 && r.reason.en.length <= 2000)
+        reason = { ar:r.reason.ar, en:r.reason.en };
+      if (!reason) return null;
+      return { ref:r.ref, input, reason,
+        entity:_capS(r.entity,200), entityEn:_capS(r.entityEn,200),
+        operator:_capS(r.operator,200), runAt:_capS(r.runAt,64),
+        sourceFile:_capS(r.sourceFile,300), source:'bulk' };
+    };
+    refusedRows = Array.isArray(saved.refusedRows)
+      ? saved.refusedRows.slice(0, 5000).map(_cleanRefused).filter(Boolean) : [];
+    duplicateRefs = Array.isArray(saved.duplicateRefs) ? saved.duplicateRefs.filter(x => typeof x === 'string' && x.length <= 200).slice(0, 5000) : [];
+    runFileName = typeof saved.fileName === 'string' ? saved.fileName.slice(0, 300) : '';
+    runAt = (typeof saved.runAt === 'string' && saved.runAt.length <= 64 && !isNaN(Date.parse(saved.runAt))) ? saved.runAt : '';
     lastRunState = (valuedRows.length || refusedRows.length) ? 'ok' : 'none';
     loadReviews();
     return valuedRows.length > 0 || refusedRows.length > 0;
@@ -566,7 +640,7 @@ function saveOperator(){
   try { localStorage.setItem('dc-gov-bulk-operator-v1', operatorName); } catch(e){ storageWarn(); }
 }
 function loadOperator(){
-  try { operatorName = localStorage.getItem('dc-gov-bulk-operator-v1') || ''; } catch(e){ operatorName = ''; }
+  try { operatorName = String(localStorage.getItem('dc-gov-bulk-operator-v1') || '').slice(0, 200); } catch(e){ operatorName = ''; }
   ['govOperator','govOperatorSingle'].forEach(id => { const el = document.getElementById(id); if (el) el.value = operatorName; });
 }
 
@@ -643,7 +717,7 @@ function setStatus(msg){  // D219: bilingual status survives language switches
 
 /* ------------------------------------------------------------------ rendering */
 const fmtN = n => Math.round(Number(n || 0)).toLocaleString('en-US');
-function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }  // D285: single-quote escape aligned
 function renderAll(opts){
   const s = document.getElementById('govBulkSummary'); if (!s) return;
   const counts = { pending:0, approved:0, flagged:0 };
@@ -680,7 +754,7 @@ function renderAll(opts){
     <td data-label="${esc(col.ppsqm)}">${fmtN(r.ppsqm)}</td>
     <td data-label="${esc(col.rel)}">${esc(reliabilityLabel(r.reliability))}${pill}</td>
     <td data-label="${esc(col.notes)}">${notesHtml}</td>
-    <td data-label="${esc(col.status)}" data-status="${r.status}">${r.status === 'pending' ? t('pending') : r.status === 'approved' ? t('approved') : t('flagged') + (r.flagReason ? ': ' + esc(r.flagReason) : '')}</td>
+    <td data-label="${esc(col.status)}" data-status="${esc(r.status)}">${r.status === 'pending' ? t('pending') : r.status === 'approved' ? t('approved') : t('flagged') + (r.flagReason ? ': ' + esc(r.flagReason) : '')}</td>
     <td data-label="${esc(col.act)}"><button data-act="approve" data-i="${i}" aria-label="${esc(t('approve') + ' — ' + r.ref)}">${t('approve')}</button>
         <button data-act="flag" data-i="${i}" aria-label="${esc(t('flag') + ' — ' + r.ref)}">${t('flag')}</button></td></tr>`;
   }).join('');
@@ -731,7 +805,7 @@ function bindUI(){
     rd.readAsText(f, 'UTF-8');
   });
   ['govOperator','govOperatorSingle'].forEach(id => { const el = document.getElementById(id); if (!el) return;
-    el.addEventListener('input', e => { operatorName = e.target.value.trim(); saveOperator();
+    el.addEventListener('input', e => { operatorName = e.target.value.trim().slice(0, 200); saveOperator();
       ['govOperator','govOperatorSingle'].forEach(o => { const x = document.getElementById(o); if (x && x !== e.target) x.value = operatorName; }); }); });
   const _af = document.getElementById('govAuditFilter');
   if (_af) _af.addEventListener('input', renderAudit);
@@ -771,6 +845,17 @@ function bindUI(){
       flagTarget = r;
       const box = document.getElementById('govFlagBox');
       box.style.display = 'block';
+      /* D274: flagging an APPROVED row removes its approval — say so
+         explicitly before the officer saves, never silently. */
+      let warn = document.getElementById('govFlagWarn');
+      if (!warn){ warn = document.createElement('p'); warn.id = 'govFlagWarn'; warn.className = 'pill warn';
+        warn.setAttribute('role', 'alert'); box.insertBefore(warn, box.children[1] || null); }
+      if (r.status === 'approved'){
+        warn.style.display = '';
+        warn.textContent = lang === 'ar'
+          ? 'تنبيه: هذا الصف معتمد حاليًا — حفظ التعليم سيزيل الاعتماد ويحوّله إلى مُعلَّم. ألغِ إذا لم تقصد ذلك.'
+          : 'Warning: this row is currently APPROVED — saving the flag will remove the approval and mark it flagged. Cancel if that is not intended.';
+      } else warn.style.display = 'none';
       document.getElementById('govFlagRef').textContent = r.ref;
       document.getElementById('govFlagReason').value = '';
       document.getElementById('govFlagReason').focus();
@@ -785,8 +870,10 @@ function bindUI(){
         err.setAttribute('role', 'alert'); document.getElementById('govFlagReason').after(err); }
       err.textContent = t('reasonReq'); document.getElementById('govFlagReason').focus(); return; }
     const _fe = document.getElementById('govFlagError'); if (_fe) _fe.textContent = '';
-    flagTarget.status = 'flagged'; flagTarget.flagReason = reason;
-    audit('flag', flagTarget.ref, { ar:'عُلّم صف ' + flagTarget.key + ' — ' + reason, en:'Row ' + flagTarget.key + ' — ' + reason });
+    const _wasApproved = flagTarget.status === 'approved';  // D274
+    flagTarget.status = 'flagged'; flagTarget.flagReason = reason.slice(0, 500);
+    audit('flag', flagTarget.ref, { ar:'عُلّم صف ' + flagTarget.key + (_wasApproved ? ' (أُزيل اعتماده السابق)' : '') + ' — ' + reason, en:'Row ' + flagTarget.key + (_wasApproved ? ' (previous approval removed)' : '') + ' — ' + reason });
+    if (_wasApproved) setStatus({ ar:'عُلّم الصف وأُزيل اعتماده السابق كما نُبّه قبل الحفظ.', en:'Row flagged and its previous approval removed, as warned before saving.' });
     const _fi = valuedRows.indexOf(flagTarget);
     flagTarget = null; saveReviews(); renderAll();
     const _fb = document.querySelector('#govBulkResults button[data-act="flag"][data-i="' + _fi + '"]'); if (_fb) _fb.focus();
@@ -794,11 +881,16 @@ function bindUI(){
   document.getElementById('govFlagCancel').addEventListener('click', () => { const _fi = flagTarget ? valuedRows.indexOf(flagTarget) : -1; flagTarget = null; document.getElementById('govFlagBox').style.display = 'none'; const _fb = document.querySelector('#govBulkResults button[data-act="flag"][data-i="' + _fi + '"]'); if (_fb) _fb.focus(); });
   document.getElementById('govExportCsv').addEventListener('click', () => {
     if (!valuedRows.length && !refusedRows.length){ setStatus({ ar:'لا نتائج للتنزيل.', en:'No results to download.' }); return; }
+    const _beforeExport = valuedRows.length;
     valuedRows = valuedRows.map(r => sanitizeStoredRow(r)).filter(Boolean);  // D257: recomputed from inputs before export; invalid rows never export
+    if (valuedRows.length < _beforeExport)  // D275: never drop rows silently
+      setStatus({ ar:'تنبيه تصدير: ' + (_beforeExport - valuedRows.length) + ' صفًا لم يجتز إعادة التحقق فلم يُصدَّر — راجع القائمة.',
+                  en:'Export notice: ' + (_beforeExport - valuedRows.length) + ' row(s) failed revalidation and were not exported — review the queue.' });
     // A-7: one exportable record — valued rows AND refused rows (with reasons),
     // plus asking price + asking deviation for valued rows. rowKind tells them apart.
     const head = 'referenceId,rowKind,sourceKind,entity,entityEn,operator,runAtCairo,sourceFile,city,district,compound,propertyType,finishingStatus,paymentMethod,installmentYears,downPaymentPercent,areaSqm,bedrooms,bathrooms,askingPriceEGP,askingDeviationPct,estimateEGP,lowEGP,highEGP,ppsqmEGP,reliability,status,flagReason,notes,refusalReason\n';  // D218 provenance columns
-    const q = v => { let s = String(v ?? '').replace(/[\u202A-\u202E\u2066-\u2069]/g, '');  // D258: same guard as atlas/known-value CSVs
+    const q = v => { let s = String(v ?? '').replace(/[\u202A-\u202E\u2066-\u2069]/g, '');  // D258 guard; D282: pure numbers (incl. negative deviation) stay numeric
+      if (/^-?(\d+(\.\d+)?|\.\d+)$/.test(s.trim())) return s.trim();
       if (/^[\s\u0000-\u001F\u007F]*[=+\-@|%\uFF1D\uFF0B\uFF0D\uFF20\uFF5C\uFF05]/.test(s)) s = "'" + s;
       return '"' + s.replace(/"/g, '""') + '"'; };
     const valued = valuedRows.map(r => [r.ref, 'valued', r.source || 'bulk', r.entity || '', r.entityEn || '', r.operator || operatorName || '', r.runAt ? cairoStamp(r.runAt) : '', r.sourceFile || '', r.input.city, r.input.district, r.input.compound, r.input.propertyType, r.input.finishingStatus, r.input.paymentMethod, r.input.installmentYears, r.input.downPaymentPercent, r.input.areaSqm, r.input.bedrooms, r.input.bathrooms, r.input.askingPrice ?? '', r.askingDev !== null ? r.askingDev.toFixed(1) : '', r.estimate, r.low, r.high, r.ppsqm, reliabilityLabel(r.reliability), r.status, r.flagReason, r.notes.map(biText).join(' '), ''].map(q).join(','));
