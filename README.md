@@ -217,3 +217,16 @@ The project is prepared for the IMPACT Hackathon for AI in public finance, run b
 
 - مثال: شقة القاهرة الجديدة 120 م² بسعر مطلوب 12,000,000 جنيه ← التقدير **5,686,502 جنيه** (النطاق 2,770,464–8,602,540؛ 47,388 جنيه/م²). الأساس أسعار معروضة لا صفقات منفذة.
 - شرائح الإيجار: صفوف `indicative_unfurnished_benchmark` فقط تُعرض كإيجار استرشادي؛ صفوف الاستشهاد فقط لا تدخل الرقم. الإيجار لا يُشتق من سعر البيع.
+
+
+## ملاحظة المراحل والأقسام الحكومية
+
+ملاحظة المراحل: نسخة العرض هذه — بما فيها الأطلس والخريطة الحرارية — نموذج أولي عامل يوضح مخرجات مرحلة تطوير الحلول (المرحلة الثانية، 10 يناير – 4 فبراير 2027)؛ أما مخرج المرحلة الأولى فهو المقترح الفني المتكامل وتصور الحل فقط. وواجهات `/api/v1` في الحزم الخلفية جزء من مخرجات المرحلة الثانية نفسها، وليست منشورة بعد.
+
+مكتب الجهات الحكومية — قسم حكومي أولًا: تقييم جماعي وقائمة مراجعة وسجل تدقيق للجهات الأربع المستهدفة في RE-01؛ والمواطن واجهة استعلام عامة. ويضم العرض أيضًا قسم إيجار شهري مستقلًا، وصفحة المعايير المهنية (قرار الرقابة المالية 191 لسنة 2026 كإطار عام)، ومؤشر تجانس المناطق في الأطلس، وقاعدة توسيع المماثلات (N=20)، وأنواع العقارات الستة عشر (الصناعي والفندقي حالتا لا-بيانات)، وصفحة اختبار القيمة المعروفة (`known-value-test.html`)، وتوثيق واجهات برمجة التطبيقات (`api-docs.html`) — وكلها نماذج أولية للمرحلة الثانية، لا مخرجات مرحلة أولى. عدد الأقسام 15 قسمًا. التغطية الجغرافية: 27 محافظة و321 مدينة و224 حيًا و9,007 قرية.
+
+## Phase note and government sections
+
+Phase note: this demo — including the atlas and the heatmap — is a working prototype illustrating the outputs of the solution-development phase (Phase 2, 10 January – 4 February 2027); the Phase 1 output is the integrated technical proposal and solution vision only. The `/api/v1` interfaces in the backend packages belong to the same Phase 2 outputs and are not published yet.
+
+Government Workbench — a government-first section: bulk valuation, a review queue and an audit trail for the four RE-01 target bodies; citizens use a public query interface. The demo also includes an independent monthly-rent section, a Professional Standards page (FRA Decision 191/2026 as a general framework), the homogeneity index in the atlas, the comparables expansion rule (N=20), the sixteen property types (industrial and hotel as honest no-data types), a known-value test page (`known-value-test.html`) and API documentation (`api-docs.html`) — all Phase 2 prototypes, not Phase 1 deliverables. The platform has 15 sections. Geographic coverage: 27 governorates, 321 cities, 224 districts and 9,007 villages.

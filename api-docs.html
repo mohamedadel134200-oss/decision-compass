@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بوصلة العقار — API Documentation / توثيق واجهات برمجة التطبيقات</title>
+<style>
+  :root{--navy:#0b3b5e;--navy2:#123f63;--gold:#b8932c;--gold-soft:#f7ecd0;--ink:#1a2332;--muted:#5a6b7c;--line:#c9d4dd;--bg:#f4f6f8;--card:#ffffff;--red:#9b2226;--red-bg:#fdecec;--green:#1e6b3a;--green-bg:#e8f5ec}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.75}
+  header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:28px 20px 22px;border-bottom:5px solid var(--gold)}
+  header .wrap,main{max-width:1080px;margin:0 auto}
+  header h1{margin:0 0 4px;font-size:26px}
+  header p{margin:4px 0;color:#d7e3ee}
+  header .tag{display:inline-block;background:var(--gold);color:#231a00;font-weight:700;border-radius:20px;padding:2px 12px;font-size:13px;margin-top:8px}
+  main{padding:20px}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 18px;margin-bottom:18px}
+  nav.toc a{color:var(--navy);text-decoration:none;margin-left:14px;font-size:14px}
+  nav.toc a:hover{text-decoration:underline}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}
+  h2{color:var(--navy);border-bottom:2px solid var(--gold);padding-bottom:6px;margin-top:0;font-size:20px}
+  h3{color:var(--navy2);font-size:17px;margin-bottom:6px}
+  .en{color:var(--muted);font-size:13px}
+  .banner{background:var(--red-bg);border:1px solid var(--red);border-radius:8px;padding:12px 16px;font-weight:700;color:var(--red)}
+  .ok{background:var(--green-bg);border:1px solid var(--green);border-radius:8px;padding:12px 16px;color:var(--green)}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0;display:block;overflow-x:auto;max-width:100%}
+  th{background:var(--navy);color:#fff;padding:8px 10px;text-align:right}
+  td{border:1px solid var(--line);padding:7px 10px;vertical-align:top}
+  tr:nth-child(even) td{background:#f8fafc}
+  code{font-family:Consolas,monospace;background:#eef2f5;border-radius:4px;padding:1px 5px;font-size:13px;direction:ltr;display:inline-block;overflow-wrap:anywhere}
+  pre{background:#0f2233;color:#e8f1f7;border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.6;direction:ltr;text-align:left}
+  pre code{background:none;color:inherit;padding:0}
+  .pill{display:inline-block;border-radius:12px;padding:1px 9px;font-size:12px;font-weight:700;color:#fff}
+  .get{background:#1e6b3a}.post{background:#8a5a00}.put{background:#5b4a9e}.del{background:#9b2226}
+  .filter{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px;margin:6px 0 12px}
+  .note{background:var(--gold-soft);border:1px solid var(--gold);border-radius:8px;padding:10px 14px;font-size:14px}
+  ul{margin:6px 0}
+  li{margin-bottom:4px}
+  footer{color:var(--muted);font-size:13px;text-align:center;padding:10px 0 26px}
+  @media (max-width:700px){header h1{font-size:21px}table{font-size:12px}pre{font-size:11px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>بوصلة العقار — توثيق واجهات برمجة التطبيقات</h1>
+  <p>Decision Compass · Backend API v1 · FastAPI + SQLite · المنصة الوطنية للذكاء العقاري والاستثماري</p>
+  <p class="en">API Documentation — prepared 12 Dec 2026 from the backend code itself. Every endpoint below is cited to its file and line in VERIFICATION.md.</p>
+  <span class="tag">إعداد فقط — PREPARATION ONLY</span>
+</div></header>
+
+<main>
+<nav class="toc" aria-label="Contents">
+  <a href="#status">حالة النشر</a><a href="#inventory">جرد المسارات</a><a href="#auth">المصادقة</a><a href="#limits">حدود المعدل</a><a href="#errors">الأخطاء</a><a href="#endpoints">النقاط الرئيسية</a><a href="#demo">العرض vs الخلفية</a><a href="#patch">خطة التصحيح</a><a href="#questions">أسئلة مفتوحة</a>
+</nav>
+
+<section id="status">
+  <h2>حالة النشر — Deployment status</h2>
+  <p class="banner">⚠️ غير منشورة — NOT DEPLOYED. لا يوجد رابط عام ولا حساب استضافة ولا نطاق حتى الآن. / No public base URL, no hosting account, no domain yet.</p>
+  <p><strong>المصدر:</strong> <code>decision-compass-github/app/</code> كما قُرئ كاملًا في 12 ديسمبر 2026. الحزمة المتكاملة 94 مسارًا فقط (تنقصها مسارات البيع والبصمة وتصدير/استيراد Excel) ومساعدها مختلف. التشغيل المحلي: <code>uvicorn api:app --host 127.0.0.1 --port 8600</code> من مجلد <code>app/</code>. النموذج الحالي: <code>ensemble-pinned-2026-11-30</code> — ‏906 صفوف تدريب، MAPE عشوائي 28.8%، حجب كمبوندات صارم 37.16%، R² ‏0.864 / 0.728 (من <code>model_registry.json</code>).</p>
+  <p class="en">Source: the GitHub backend package, read in full on 12 Dec 2026. The integrated package diverges (its tax assistant is a different, older implementation) — see the Patch Plan.</p>
+  <p class="note"><strong>ملاحظة صدق:</strong> كل مسار وحقل وحدّ وخطأ في هذه الصفحة مأخوذ من الكود نفسه. قيم الردود في الأمثلة توضيحية ما لم تُذكر كقيم مقروءة من ملف بيانات — الخلفية <strong>لم تُشغَّل</strong> في هذا الإعداد (مكتبات بايثون غير مثبّتة على هذا الجهاز ولم يُثبَّت شيء).</p>
+</section>
+
+<section id="inventory">
+  <h2>جرد المسارات — Route inventory</h2>
+  <p><strong>106</strong> مسارات مزخرفة في الكود: <strong>89</strong> نقطة API ‏(88 تحت <code>/api/v1/*</code> + ‏<code>GET /health</code>) + ‏<strong>17</strong> صفحة HTML ثابتة يخدمها التطبيق نفسه. الجدول الكامل مع الاستشهاد بسطر الكود في <code>VERIFICATION.md</code>.</p>
+  <input class="filter" id="routeFilter" type="search" placeholder="ابحث في المسارات… / Filter routes…" aria-label="Filter routes">
+  <table id="routeTable">
+    <thead><tr><th>المجال / Area</th><th>الملف</th><th>المسارات</th><th>المصادقة</th></tr></thead>
+    <tbody>
+      <tr><td>Valuation, model, KPIs, atlas, compass, market, sale, certificates, admin, ingest, public</td><td><code>api.py</code></td><td>41 + <code>GET /health</code></td><td>مختلطة — انظر §المصادقة</td></tr>
+      <tr><td>Auth, passkeys, profile, searches, matches, alerts</td><td><code>auth.py</code></td><td>16</td><td>جلسة / Session</td></tr>
+      <tr><td>Creative layer</td><td><code>creative_layer.py</code></td><td>7 — <code>/api/v1/creative/*</code></td><td>عامة / Public</td></tr>
+      <tr><td>Tax desk</td><td><code>desk.py</code></td><td>9 — <code>/api/v1/desk/*</code></td><td>جلسة / Session</td></tr>
+      <tr><td>Knowledge-base auto-update</td><td><code>kb_router.py</code></td><td>10 — <code>/api/v1/kb/*</code></td><td>قراءة: جلسة · كتابة: مفتاح إدارة</td></tr>
+      <tr><td>Notifications</td><td><code>notify_router.py</code></td><td>5 — <code>/api/v1/notify/*</code></td><td>تفضيلات: جلسة · الباقي: مفتاح إدارة</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="auth">
+  <h2>المصادقة — Authentication <span class="en">(as implemented in code)</span></h2>
+  <ul>
+    <li><strong>لا مفاتيح API للمستخدمين ولا JWT.</strong> جلسات خادمية: كعكة <code>nreiip_session</code> (‏HttpOnly‏، SameSite=Lax، ‏Secure في الإنتاج فقط) أو ترويسة <code>X-Session-Token</code>؛ الرمز عشوائي (32 بايت) ومخزّن في SQLite مع انتهاء بعد 7 أيام.</li>
+    <li><strong>كلمات المرور:</strong> PBKDF2-HMAC-SHA256 ‏210,000 تكرار + ملح عشوائي 16 بايت لكل مستخدم؛ سياسة: إنجليزية فقط، 8+ أحرف، حرف كبير + رقم + رمز، و4 أحرف مميزة على الأقل.</li>
+    <li><strong>مفتاح الإدارة:</strong> ترويسة <code>X-Admin-Key</code> مقابل <code>NREIIP_ADMIN_KEY</code>. <strong>التطبيق يرفض الإقلاع ما لم يكن مفتاحا الإدارة والاستقبال ≥24 حرفًا</strong> (إلا بمفاتيح التطوير المعلنة مع <code>NREIIP_ALLOW_DEV_KEYS=1</code> خارج الإنتاج).</li>
+    <li><strong>مفتاح الاستقبال:</strong> ترويسة <code>X-API-Key</code> مقابل <code>NREIIP_INGEST_KEY</code>.</li>
+    <li><strong>Passkeys (WebAuthn):</strong> أربع نقاط؛ RP ID من <code>NREIIP_RP_ID</code>؛ يُخزَّن المفتاح العام فقط؛ التحدي ينتهي خلال 5 دقائق.</li>
+    <li><strong>⚠️ حساب تجريبي مزروع:</strong> بكلمة مرور مكتوبة في المصدر (<code>auth.py:70-77</code>) تُنشأ عند كل إقلاع غير إنتاجي — يجب إزالتها/تدويرها قبل أي نشر عام (PATCH-PLAN P2).</li>
+    <li><strong>بوابة الدخول:</strong> المسارات العامة في <code>_PUBLIC_PREFIXES</code> تمر بلا جلسة، لكن كثيرًا من معالجاتها تستدعي <code>require_user()</code> بنفسها — «عام» في الوسيط لا تعني «بلا مصادقة».</li>
+  </ul>
+</section>
+
+<section id="limits">
+  <h2>حدود المعدل والحدود الأخرى — Rate limits &amp; limits</h2>
+  <p class="en">Enforced in memory, per process (<code>security.py</code> RULES — first matching prefix wins).</p>
+  <table>
+    <thead><tr><th>النطاق / Scope</th><th>الحد / Limit</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /api/v1/auth/login</code></td><td>20 / 60s</td></tr>
+      <tr><td><code>POST /api/v1/auth/register</code></td><td>30 / 3600s</td></tr>
+      <tr><td><code>POST /api/v1/auth/change-password</code></td><td>10 / 300s</td></tr>
+      <tr><td><code>/api/v1/admin</code></td><td>60 / 60s</td></tr>
+      <tr><td><code>/api/v1/ingest</code></td><td>30 / 60s</td></tr>
+      <tr><td><code>/api/v1/estimate</code> (incl. fairness, certificate)</td><td>120 / 60s</td></tr>
+      <tr><td><code>/api/v1/assistant</code></td><td>60 / 60s</td></tr>
+      <tr><td><code>/api/</code> (catch-all)</td><td>600 / 60s</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>تجاوز الحد: <code>429 {"detail":"طلبات كثيرة — حاول بعد قليل"}</code> + ترويسة <code>Retry-After</code>.</li>
+    <li>محاولات دخول فاشلة: ≥5 للحساب أو ≥40 للعنوان خلال 15 دقيقة ← 429 مع <code>Retry-After: 900</code>.</li>
+    <li>أسئلة الزوار للمساعد الضريبي: <strong>5 / يوم لكل عنوان IP</strong> (يُخزَّن تجزئة SHA-256 للعنوان فقط)؛ المسجّلون بلا حد.</li>
+    <li>حجم الجسم: <strong>5MB</strong> كحد أقصى ← 413 عند التجاوز. ذاكرة تقدير مؤقتة: 10 دقائق، تُفرَّغ كاملة عند تجاوز 500 مدخل.</li>
+    <li><code>X-Forwarded-For</code> يُقبل فقط من الوكلاء في <code>TRUSTED_PROXY</code> (طبقة الأمان افتراضيًا لا تثق بأحد — غير مضبوط يعني تجاهل الترويسة؛ و<code>entrypoint.sh</code> يمرر loopback منفصلًا كافتراضي uvicorn).</li>
+  </ul>
+</section>
+
+<section id="errors">
+  <h2>صيغة الأخطاء — Error format</h2>
+  <ul>
+    <li>تحقق (422): <code>{"detail":[{"loc":["body","area_sqm"],"msg":"…","type":"…"}]}</code> — بلا ارتداد لقيم المدخلات (حتى لا تتسرب كلمة مرور).</li>
+    <li>أخطاء HTTP: <code>{"detail":"&lt;رسالة عربية&gt;"}</code> — مثل <code>يلزم تسجيل الدخول</code> (401) و<code>إعلان غير موجود</code> (404).</li>
+    <li>لا يوجد غلاف <code>{data: …}</code> ولا حقل رمز خطأ — المطابقة على حالة HTTP ونص <code>detail</code> العربي.</li>
+    <li>مفاتيح الردود <strong>عربية غالبًا</strong> (استثناءات: <code>/health</code> و<code>/api/v1/status</code> وحقلا <code>copilot</code>/<code>remaining</code>)؛ لا يوجد بديل إنجليزي ولا معالجة <code>Accept-Language</code> في الخلفية.</li>
+  </ul>
+</section>
+
+<section id="endpoints">
+  <h2>النقاط الرئيسية — Main endpoints</h2>
+  <p>الرابط الأساسي محليًا فقط: <code>http://127.0.0.1:8600</code> — لا شيء منشور. القيم في الأمثلة توضيحية ما لم يُذكر خلاف ذلك.</p>
+
+  <h3><span class="pill post">POST</span> <code>/api/v1/estimate</code> — التقييم <span class="en">(api.py:432, public)</span></h3>
+  <pre><code>curl -X POST http://127.0.0.1:8600/api/v1/estimate \
+  -H 'Content-Type: application/json' \
+  -d '{"city":"New Cairo","district":"التجمع الخامس",
+       "property_type":"Apartment","area_sqm":120,
+       "bedrooms":3,"bathrooms":2,
+       "finishing":"Fully Finished","payment_method":"Cash"}'</code></pre>
+  <p>الحقول: <code>city</code> (مطلوب، ≤60)، <code>area_sqm</code> ‏(&gt;19 و&lt;2001)، <code>bedrooms</code> ‏(افتراضي 3)، <code>bathrooms</code> ‏(افتراضي 2)، <code>finishing</code> ‏(افتراضي Fully Finished)، <code>payment_method</code> ‏(افتراضي Cash)، <code>installment_years</code>، <code>down_payment_pct</code>، <code>lat</code>/<code>lon</code> اختياريان، و7 ميزات جغرافية اختيارية من OSM. الرد: <code>السعر_المقدر_جنيه</code>، <code>النطاق_السعري {من، إلى}</code>، <code>سعر_المتر_المقدر</code>، <code>درجة_الثقة</code>، <code>دعم_البيانات</code>، <code>تنبيه_المدينة</code>، <code>أهم_المؤثرات</code> (أعلى 4 SHAP — الاتجاه فقط)، <code>ملف_الموقع</code>، <code>إصدار_النموذج</code> (يبدأ <code>v3</code> ثم يستبدله <code>maybe_reload()</code> بإصدار السجل الحالي <code>ensemble-pinned-2026-11-30</code>)، <code>التنبيه</code>. النطاق المعايَر = التقدير × (1 ± 0.5128).</p>
+
+  <h3><span class="pill post">POST</span> <code>/api/v1/estimate/fairness</code> — عدالة السعر <span class="en">(api.py:347, public)</span></h3>
+  <p>نفس جسم التقييم + <code>asking_price</code> (مطلوب، &gt;0). الحكم: انحراف ≥ +30% أو فوق النطاق ← <code>أعلى من النطاق المتوقع</code>؛ ≤ −25% أو تحت النطاق ← <code>أقل من النطاق المتوقع</code>؛ داخل النطاق ← <code>ضمن النطاق المتوقع — مناسب</code>. يضيف <code>الحكم</code>، <code>قراءة_الحكم</code>، وأعلى 3 عوامل رفعًا وخفضًا (SHAP).</p>
+
+  <h3><span class="pill post">POST</span> <code>/api/v1/rent/estimate</code> — الإيجار: امتناع صادق <span class="en">(api.py:543, public)</span></h3>
+  <p>لا يوجد نموذج إيجار في الخدمة. ما لم توجد ≥30 صف إيجار صالح في قاعدة البيانات، يعود: <code>{"الحالة":"امتناع صادق — لا بيانات إيجار مستقلة كافية", "إعلانات_إيجار_صالحة":…, "المطلوب_لبناء_النموذج":[…], "التنبيه":"لا تُحسب قيمة إيجارية من سعر البيع…"}</code>. ملف <code>rent_model.py</code> لا يستدعيه أي مسار — كود غير موصول (انظر خطة التصحيح P6).</p>
+
+  <h3><span class="pill get">GET</span> <code>/api/v1/atlas</code> — أطلس الأسعار <span class="en">(api.py:1082, public)</span></h3>
+  <pre><code>curl 'http://127.0.0.1:8600/api/v1/atlas?city=New%20Cairo&amp;min_n=5'</code></pre>
+  <p>إحصاءات كل حي: الوسيط والمتوسط وp10/p90 لسعر المتر، وسيط السعر الكلي والمساحة وعمر الإعلان، وتغطية الإحداثيات، ووسم <code>عينة_صغيرة</code>. الأساس: أسعار عروض منشورة، لا معاملات.</p>
+
+  <h3><span class="pill post">POST</span> <code>/api/v1/assistant/ask</code> — المساعد الضريبي <span class="en">(api.py:883, public — 5/day/visitor)</span></h3>
+  <pre><code>curl -X POST http://127.0.0.1:8600/api/v1/assistant/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"ما ضريبة التصرفات العقارية عند بيع عقار؟"}'</code></pre>
+  <p>السؤال 3–500 حرف. استرجاع BM25 فوق <code>kb_tax.json</code> (20 مدخلًا)؛ الثقة تتطلب تغطية ≥30% ودرجة ≥1.0 وإلا امتناع صادق. عند ذكر قانون 5 لسنة 2025 في السؤال يُذكر دائمًا كمغلق (ولا يظهر في إجابات الأسئلة غير المتعلقة به). حاسبات: قانون 6، التصرفات، السنوية. إعادة صياغة LLM اختيارية فقط فوق السياق المسترجع عند وجود <code>TAX_COPILOT_LLM_API_KEY</code> (Gemini) — وأي فشل أو رقم غير موثّق يعود للمسار الحتمي. الرد: <code>إجابة</code>، <code>نص_الإجابة</code>، <code>امتنع</code>، <code>حاسبة</code>، <code>حواجز</code>، <code>إحالة</code>، <code>استُخدم_نموذج_لغوي</code>، <code>copilot</code>، <code>منهجية</code>، <code>remaining</code>، <code>إخلاء_مسؤولية</code>.</p>
+
+  <h3><span class="pill get">GET</span> <code>/api/v1/tax/estimate</code> — حاسبة الضريبة السنوية <span class="en">(api.py:923, public)</span></h3>
+  <pre><code>curl 'http://127.0.0.1:8600/api/v1/tax/estimate?market_value=20000000&amp;residential=true&amp;first_home=true'
+# من معادلة الكود: رأسمالية 12,000,000 ← إيجارية 360,000 ← صافي 252,000 ← وعاء 152,000 ← ضريبة 15,200</code></pre>
+  <p>القيمة الرأسمالية ≈ 60% من السوقية؛ الإيجارية ≈ 3%؛ خصم 30% سكني / 32% غير سكني؛ إعفاء 100,000 للسكن الأساسي (قانون 3/2026) أو 1,200 غير سكني (قانون 196/2008)؛ الضريبة 10%.</p>
+
+  <h3>نموذج ومؤشرات ومصدر الأرقام</h3>
+  <table>
+    <thead><tr><th>النقطة</th><th>ملاحظة</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /health</code></td><td><code>{"status":"ok","model":"…","calibration":"ok","calibration_margin":0.5128}</code> — مسار فحص الصحة في <code>render.yaml</code>.</td></tr>
+      <tr><td><code>GET /api/v1/model/info</code> · <code>/model/accuracy</code> · <code>/model/status</code></td><td>بطاقة النموذج؛ مختبر الدقة (أو ملاحظة إن لم يُشغَّل)؛ حالة إعادة التدريب وبوابة الجودة.</td></tr>
+      <tr><td><code>GET /api/v1/metrics</code> · <code>/kpis</code> · <code>/provenance</code> · <code>/regions</code></td><td>كل رقم معلن يُحسب لحظة الطلب مع مصدره؛ <code>/provenance</code> يعيد الحساب مع بصمة SHA-1 لكل قيمة.</td></tr>
+      <tr><td><code>GET /api/v1/indices/sales</code> · <code>/snapshots</code> · <code>/status</code></td><td>مؤشر شهري (الأساس = أول شهر صالح = 100)؛ اللقطات الخام بما فيها غير الصالحة؛ حالة الاستقبال.</td></tr>
+      <tr><td><code>GET /api/v1/compass/summary</code> · <code>/scenario</code> · <code>/scenario-model</code> · <code>/policy-brief.pdf</code></td><td>لوحة صانع السياسة (فجوات السلسلة تُعلن ولا تُرقَّع)؛ سيناريو «ماذا لو» حسابي وليس توقعًا؛ إعادة تنبؤ بالنموذج مع تعليم الفروق داخل هامش الخطأ؛ موجز PDF حي.</td></tr>
+      <tr><td><code>GET /api/v1/market/forecast</code> · <code>/forecast/preview</code></td><td>تنبؤ من مصادر خارجية موثقة موسومة؛ المعاينة مغلقة حتى 6 شهور صالحة (وتعيد وصفًا تاريخيًا فقط عند 3–5 شهور). لا يوجد محرك تنبؤ اقتصادي.</td></tr>
+      <tr><td><code>GET /api/v1/public/*</code> · <code>/compounds</code> · <code>/map/compounds</code></td><td>ملفات JSON ثابتة (طروحات سكنية، حزمة المستثمر، مصادر أراضي الدولة)؛ تغطية المدن الفعلية؛ الكمبوندات وطبقة أسعارها.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>رحلة البيع والشهادات والإدارة والاستقبال</h3>
+  <table>
+    <thead><tr><th>النقطة</th><th>المصادقة</th><th>ملاحظة</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /api/v1/sale/listings</code></td><td>جلسة</td><td>تقييم + إعلان بحالة <code>pending</code> بانتظار مراجعة بشرية؛ يعيد تقدير المنصة وضريبة تصرفات 2.5%.</td></tr>
+      <tr><td><code>GET /api/v1/sale/listings</code></td><td>عامة</td><td>المعتمدة فقط (100 كحد أقصى).</td></tr>
+      <tr><td><code>POST /api/v1/sale/listings/{lid}/approve</code> · <code>/request</code> · <code>GET /sale/mine</code></td><td>مفتاح إدارة / جلسة / جلسة</td><td>اعتماد؛ طلب شراء (422 لطلب إعلانك)؛ إعلاناتي وطلبات الشراء الواردة.</td></tr>
+      <tr><td><code>POST /api/v1/estimate/certificate</code> · <code>GET /certificate/{code}/verify</code> · <code>GET /certificate/{code}.pdf</code></td><td>عامة</td><td>رمز تحقق 256-bit؛ PDF برمز QR؛ موسومة «استرشادية وليست رسمية».</td></tr>
+      <tr><td><code>POST /api/v1/ingest</code></td><td><code>X-API-Key</code></td><td>دفعة 1–1000 إعلان مع <code>source</code> و<code>source_tag</code> (رسمي/غير رسمي)؛ إزالة تكرار؛ نسخة بيانات جديدة.</td></tr>
+      <tr><td><code>POST /api/v1/admin/listings</code> · <code>/bulk</code> · <code>GET /versions</code> · <code>POST /admin/snapshot/run</code></td><td><code>X-Admin-Key</code></td><td>تحقق: مساحة 20–2000، سعر 300 ألف–200 مليون، مدينة معروفة (25)، ملاحظة مصدر ≥3 أحرف.</td></tr>
+      <tr><td><code>POST /api/v1/auth/register</code> · <code>/login</code> · <code>/change-password</code> · <code>/logout</code> · <code>/auth/passkey/*</code> · <code>GET /auth/me</code> · <code>PUT /profile</code></td><td>— / جلسة</td><td>أنواع حسابات: عقاري / ممول / صانع سياسة؛ مسار مقترح لكل نوع.</td></tr>
+      <tr><td><code>GET/POST /api/v1/searches</code> · <code>DELETE /searches/{sid}</code> · <code>GET /matches</code> · <code>GET /alerts</code> · <code>POST /alerts/read</code></td><td>جلسة</td><td>مطابقة على الإعلانات الحقيقية؛ بلا تغطية ← قائمة فارغة مع ملاحظة صريحة، لا بدائل مختلقة.</td></tr>
+      <tr><td><code>GET /api/v1/desk/disposal-tax</code> · <code>POST /filing-sim</code> · <code>/txn/*</code> · <code>GET /readiness</code></td><td>جلسة</td><td>محاكاة محلية فقط — لا اتصال بأي جهة حكومية؛ سجل معاملات تجريبي (صفوف مصطنعة موسومة).</td></tr>
+      <tr><td><code>POST /api/v1/creative/price-trial</code> · <code>/seller-intent</code> · <code>/law-maze</code> · <code>GET /silence-index</code> · <code>POST /data-earthquake</code> · <code>/decision-passport</code> · <code>/council-of-doubts</code></td><td>عامة</td><td>حساب صرف بلا كتابة حالة؛ كل مخرجاتها موسومة كقراءة/محاكاة لا كحقيقة.</td></tr>
+      <tr><td><code>GET /api/v1/kb/status</code> · <code>/sources</code> · <code>/items</code> · <code>/runs</code> · <code>/audit</code> · <code>POST /settings</code> · <code>/refresh</code> · <code>/items/{id}/verify|reject</code> · <code>/runs/{id}/revert</code></td><td>قراءة: جلسة · كتابة: مفتاح إدارة</td><td>التحديث الذاتي <strong>مقفول افتراضيًا</strong> (<code>NREIIP_AUTOUPDATE=0</code>) — التفعيل وحده يسمح بأي جلب خارجي.</td></tr>
+      <tr><td><code>GET/POST /api/v1/notify/prefs</code> · <code>GET /status</code> · <code>POST /process</code> · <code>/test</code></td><td>جلسة / مفتاح إدارة</td><td>الإرسال الحقيقي يتطلب <code>NREIIP_NOTIFY_MODE=live</code> + بيانات SMTP/WhatsApp؛ الافتراضي <code>dry_run</code>.</td></tr>
+    </tbody>
+  </table>
+  <p><strong>اتفاقات:</strong> إصدار واحد <code>/api/v1/</code> بلا <code>/v2</code>؛ ترقيم صفحات شبه معدوم (حدود ثابتة بلا <code>page</code>/<code>offset</code>)؛ معرّفات UUID سداسية عشرية؛ طوابع زمنية ISO-8601 بمناطق مختلطة (محلية/UTC) — تُحلَّل ولا يُفترض فيها نطاق.</p>
+</section>
+
+<section id="demo">
+  <h2>العرض التقديمي مقابل الخلفية — Demo vs backend</h2>
+  <p>العرض العام (GitHub Pages) <strong>بلا APIs</strong>: تقييمه يعمل في المتصفح من <code>data.json</code> + <code>model.json</code> (<code>app.js:249</code>)، ولا توجد أي مكالمة <code>/api/</code> في شيفرته. تقديره المرجعي (القاهرة الجديدة 120م² = 5,686,502 جنيه) صادر عن النموذج المقطّر في المتصفح، <strong>لا</strong> عن <code>POST /api/v1/estimate</code> — فلا يُعرض رقم عرض كنتيجة خلفية ولا العكس. GitHub Pages لا يشغّل بايثون أو ML أو SQLite، لذلك هذه الخلفية قابلة نشر مستقلة.</p>
+  <p class="ok"><strong>ما هو جاهز للنشر:</strong> الكود كامل مع <code>Dockerfile</code> و<code>render.yaml</code> و<code>entrypoint.sh</code> واختبارات (48 دالة اختبار — لم تُنفَّذ هنا). <strong>ما ينقص النشر:</strong> حساب استضافة + نطاق (قرار محمد)، أسرار بيئة (مفتاحا الإدارة والاستقبال ≥24 حرفًا، RP ID/Origin للبصمة، الوكيل الموثوق)، بذرة <code>/data/listings.csv</code>، وخطة نسخ احتياطي لملف SQLite واحد — وتوقيع مختص ضرائب قبل تفعيل المساعد علنًا.</p>
+</section>
+
+<section id="patch">
+  <h2>خطة التصحيح — PATCH-PLAN <span class="en">(ready to apply, NOT applied)</span></h2>
+  <p class="note">لم يُطبَّق أي بند هنا على أي ملف. كل بند يحتاج أمرًا صريحًا من محمد قبل التنفيذ.</p>
+  <table>
+    <thead><tr><th>#</th><th>التصحيح</th><th>التحقق</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td><strong>توحيد الحزمتين:</strong> نسخ <code>tax_copilot.py</code> إلى الحزمة المتكاملة (أو حذف مساعدها المضمّن القديم) حتى يتطابق سلوك <code>/assistant/ask</code>.</td><td>تطابق قسم المساعد + اختبارات copilot ‏9/9</td></tr>
+      <tr><td>P2</td><td><strong>إزالة حساب القاضي المزروع</strong> (<code>auth.py:70-77</code>)؛ الإنشاء فقط من <code>NREIIP_DEMO_PASSWORD</code> وتدوير أي كلمة مرور استُخدمت.</td><td>لا كلمة مرور حرفية في <code>auth.py</code>؛ الدخول القديم يفشل</td></tr>
+      <tr><td>P3</td><td><strong>إقلاع + اختبار دخان (مستحق):</strong> على جهاز مثبّت عليه <code>requirements.txt</code> — ‏pytest ثم curl للنقاط §6.1/6.4/6.5/6.6 + ‏<code>/health</code> + ‏<code>/openapi.json</code> ومقارنة قائمة المسارات الحية مع <code>VERIFICATION.md</code> (المتوقع 106).</td><td>سجل pytest + سجل دخان؛ أي اختلاف يُصحَّح في هذا التوثيق</td></tr>
+      <tr><td>P4</td><td><strong>مصفوفة اختبار لكل مجموعة مسارات</strong> (تقييم، عدالة، امتناع إيجار، أطلس، مساعد + حد 429، ضريبة، مصادقة، بيع، شهادة، استقبال، إدارة).</td><td>قائمة مسار ← اسم اختبار في <code>VERIFICATION.md</code></td></tr>
+      <tr><td>P5</td><td><strong>ترقيم صفحات</strong> (<code>limit</code>/<code>offset</code>) لقوائم البيع واللقطات والكمبوندات والتنبيهات والإصدارات وKB — مع بقاء الافتراضيات كما هي.</td><td><code>?limit=2&amp;offset=2</code> يعيد الصفحة الثانية</td></tr>
+      <tr><td>P6</td><td><strong>الإيجار:</strong> إما توصيل <code>rent_model.py</code> بمسار إعادة تدريب إداري موثق، أو حذفه — لا يبقى ملف نموذج موحٍ بلا استدعاء.</td><td>سلسلة استدعاء حية أو غياب الملف</td></tr>
+      <tr><td>P7</td><td><strong>إبقاء <code>/docs</code> معطلًا في الإنتاج</strong> ونشر هذا التوثيق كمرجع عام بدلًا منه.</td><td>إقلاع إنتاجي: <code>/docs</code> ← 404</td></tr>
+      <tr><td>P8</td><td><strong>قائمة تحقق ما قبل النشر</strong> (استضافة، نطاق + TLS، أسرار، بذرة بيانات، نسخ احتياطي، تحديث ذاتي مقفول، إشعارات dry-run، توقيع مختص).</td><td>قائمة موقّعة؛ أول نشر تجريبي لا إنتاجي</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="questions">
+  <h2>أسئلة مفتوحة — Open questions</h2>
+  <ol>
+    <li>أي حزمة هي المعتمدة — GitHub أم المتكاملة — وبأي اتجاه يُوحَّد المساعد الضريبي (P1)؟</li>
+    <li>حساب القاضي التجريبي: يُلغى تمامًا قبل النشر أم يُبقى خلف كلمة مرور من البيئة (P2)؟</li>
+    <li>الإيجار: توصيل <code>rent_model.py</code> أم حذفه (P6)؟ ولا بيانات إيجار بعد في الحالتين.</li>
+    <li>هل هذه الواجهة لمطوّرين خارجيين (تحتاج ترقيمًا ومفاتيح API ومفاتيح إنجليزية) أم للواجهة الأمامية للمنصة فقط (تصميم الجلسة الحالي يكفي)؟</li>
+    <li>تفعيل المساعد علنًا عند نشر المرحلة 2 أم إبقاؤه خلف تسجيل الدخول حتى توقيع المختص الضريبي؟</li>
+    <li>اختبار الإقلاع/الدخان (P3) يحتاج جهازًا مثبّتًا عليه <code>requirements.txt</code> — على أي جهاز ومتى؟</li>
+  </ol>
+</section>
+</main>
+<footer>بوصلة العقار / Decision Compass — API Documentation · أُعدّ 12 ديسمبر 2026 (Bundle 3, Worker 9) · إعداد فقط — لم يُمسّ العرض أو الكتيبات أو مواد التقديم.</footer>
+<script>
+(function(){
+  try{
+    var input=document.getElementById('routeFilter');
+    var table=document.getElementById('routeTable');
+    if(!input||!table){return;}
+    input.addEventListener('input',function(){
+      var q=input.value.toLowerCase();
+      var rows=table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+      for(var i=0;i<rows.length;i++){
+        rows[i].style.display=rows[i].textContent.toLowerCase().indexOf(q)>-1?'':'none';
+      }
+    });
+  }catch(e){/* filter is optional; never break the page */}
+})();
+</script>
+</body>
+</html>
