@@ -8,12 +8,62 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lang=()=>(typeof currentLang!=='undefined'?currentLang:'ar');
 const isAr=()=>lang()==='ar';
-const L=(ar,en)=>isAr()?ar:en;
+const L=(ar,en)=>dcFillNums(isAr()?ar:en);
 /* D254: the government / independent-rent / professional-standards sections
    are Arabic/English; in the other six languages the English draft is shown
    and this disclosure itself is written in the chosen language. Headings and
    primary result labels below are translated; the body is not claimed to be. */
-const L8=(ar,en,fr,ru,zh,ja,ko,de)=>({ar,en,fr,ru,zh,ja,ko,de}[lang()]||en);
+const L8=(ar,en,fr,ru,zh,ja,ko,de)=>dcFillNums({ar,en,fr,ru,zh,ja,ko,de}[lang()]||en);
+/* D458: displayed data numbers are injected from data.json/model.json at
+   render time via %%TOKEN%% placeholders in the strings below, so a data
+   refresh updates every figure. Static facts (law numbers, dates, method
+   thresholds) stay literal and are documented in the D458 report. */
+function dcFillNums(str){
+ if(typeof str!=='string'||str.indexOf('%%')<0)return str;
+ const D=(typeof DATA!=='undefined'&&DATA)?DATA:null;
+ const M=(typeof MODEL!=='undefined'&&MODEL)?MODEL:null;
+ const k=(D&&D.kpis)||{};
+ const num=v=>(v===null||v===undefined||!isFinite(Number(v)))?'—':Math.round(Number(v)).toLocaleString('en-US');
+ const pct2=v=>(v===null||v===undefined||!isFinite(Number(v)))?'—':Number(v).toFixed(2);
+ const seg=(D&&D.bundle&&Array.isArray(D.bundle.rent_segments))?D.bundle.rent_segments:[];
+ const zones=(D&&Array.isArray(D.rent_zones))?D.rent_zones:[];
+ let valid=null,segGovs=null;
+ try{const meta=(typeof RENT_META!=='undefined'&&Array.isArray(RENT_META))?RENT_META:null;
+  if(meta){valid=meta.filter(m=>m&&m[4]).length;
+   segGovs=new Set(meta.filter(m=>m&&m[4]).map(m=>m[0])).size;}}catch(e){}
+ const land=(D&&Array.isArray(D.land))?D.land:[];
+ const rentMed=seg.find(r=>r&&r.location==='Cairo - New Cairo');
+ const rentAvg=seg.find(r=>r&&r.location==='New Cairo - city centre'&&String(r.rooms)==='3');
+ const tc=(D&&D.type_counts&&D.type_counts.counts)||{};
+ const tcVals=Object.values(tc);
+ const sumObj=o=>o?Object.values(o).reduce((a,v)=>a+(Array.isArray(v)?v.length:0),0):null;
+ const map={
+  LISTINGS:num(k.listings),CITIES:num(k.cities),PORTALS:num(k.portals),COMPOUNDS:num(k.compounds),
+  LATEST_MONTH:k.latest_month||'—',LATEST_N:num(k.latest_n),
+  MAPE_R:pct2(M&&M.metrics&&M.metrics.random&&M.metrics.random.mape),
+  MAPE_C:pct2(M&&M.metrics&&M.metrics.compound_holdout&&M.metrics.compound_holdout.mape),
+  Q:pct2(M&&isFinite(Number(M.range_relative_q))?Number(M.range_relative_q)*100:null),
+  GIZA_N:num(D&&D.options&&D.options.Giza&&D.options.Giza.n),
+  LAND_N:num(land.length),
+  LAND_OFF:num(land.filter(x=>x&&x.tenure_or_basis==='official_offering').length),
+  LAND_IND:num(land.filter(x=>x&&x.use_type==='industrial').length),
+  RENT_MED:num(rentMed&&rentMed.median),RENT_AVG:num(rentAvg&&rentAvg.median),
+  RENT_SEG:num(seg.length),RENT_ZONES:num(zones.length),
+  RENT_VALID:num(valid),RENT_EXCL:num(valid===null?null:seg.length-valid),
+  RENT_GOVS:num(D&&Array.isArray(D.governorates)?D.governorates.length:null),
+  RENT_SEG_GOVS:num(segGovs),
+  GEO_GOV:num(D&&Array.isArray(D.governorates)?D.governorates.length:null),
+  GEO_CITY:num(sumObj(D&&D.cities_by_gov)),GEO_DIST:num(sumObj(D&&D.districts_by_city)),
+  GEO_VILL:num(sumObj(D&&D.villages_by_centre)),
+  TYPES_TOTAL:num(tcVals.length),TYPES_BACKED:num(tcVals.filter(v=>Number(v)>0).length),
+  TYPES_NODATA:num(tcVals.filter(v=>Number(v)===0).length),
+  UNTYPED:num(D&&D.type_counts&&D.type_counts.untyped),
+  BUILDING_N:num(tc.Building),
+  EST_N_LOW:num(D&&D.impact_estimator&&D.impact_estimator.defaults&&D.impact_estimator.defaults.N&&D.impact_estimator.defaults.N[0]),
+  STAFF_YEAR:num(D&&D.impact_estimator&&D.impact_estimator.staff_year_hours)};
+ return str.replace(/%%\s*([A-Z_]+)\s*%%/g,(m,key)=>key in map?String(map[key]):m);
+}
+
 const DRAFT_NOTE={
  fr:'Section en arabe/anglais : le texte anglais est affiché ici en attendant une relecture humaine de la traduction. Les titres principaux sont traduits ; le corps du texte ne l’est pas encore.',
  ru:'Раздел на арабском/английском: здесь показан английский текст до человеческой проверки перевода. Основные заголовки переведены; основной текст пока нет.',
@@ -34,8 +84,8 @@ const ENTITIES=[
   doesEn:'Uses the platform as an indicative reference in the five-year valuation cycle: homogeneous-area price maps and review of unit valuations through bulk valuation, always showing reliability and a “thin sample” flag below 20 listings. It replaces neither the inventory/valuation committees nor physical inspection.',
   toolsAr:'الخريطة السعرية (الأطلس + مؤشر التجانس) · التقييم الجماعي CSV · مراجعة وحدة (اعتماد/تعليم) · سجل التدقيق',
   toolsEn:'Price map (atlas + homogeneity index) · Bulk CSV valuation · Single-unit review (approve/flag) · Audit trail',
-  dataAr:'وسيط سعر المتر لكل منطقة/نوع من 906 إعلانات طلب (لا صفقات منفذة) · التقدير والنطاق لكل وحدة · المماثلات · حجم العينة',
-  dataEn:'Median EGP/m² per area/type from 906 asking listings (no executed transactions) · Estimate and range per unit · Comparables · Sample size',
+  dataAr:'وسيط سعر المتر لكل منطقة/نوع من %%LISTINGS%% إعلانات طلب (لا صفقات منفذة) · التقدير والنطاق لكل وحدة · المماثلات · حجم العينة',
+  dataEn:'Median EGP/m² per area/type from %%LISTINGS%% asking listings (no executed transactions) · Estimate and range per unit · Comparables · Sample size',
   useAr:'مراجع يرفع قائمة 200 وحدة، يقارن التقديرات بوسيط المنطقة المتجانسة، يعلّم الخارج عن النطاق أو العينة الرقيقة، ويصدّر قائمة المراجعة للجنة مع سجل تدقيق.',
   useEn:'A reviewer uploads 200 units, compares estimates with the homogeneous-area median, flags out-of-range or thin-sample units, and exports the review queue to the committee with an audit trail.'},
  {ar:'مصلحة الضرائب المصرية',en:'Egyptian Tax Authority (ETA)',
@@ -69,17 +119,19 @@ const ENTITIES=[
   toolsEn:'Bulk CSV valuation · Homogeneous-area price map · Review queue · Audit trail',
   dataAr:'تقدير ونطاق وموثوقية كل أصل · وسيط المنطقة · حجم العينة · سجل التدقيق. لا بيانات عن إجراءات التعاقد أو المزادات.',
   dataEn:'Estimate, range and reliability per asset · Area median · Sample size · Audit trail. No contracting/auction procedure data.',
-  useAr:'قبل التصرف في عقارات حكومية تُرفع قائمة الأصول؛ ما يقع خارج التغطية (12 مدينة) يُرفض مسبّبًا ويُحال إلى تقييم ميداني بدل اختلاق رقم.',
-  useEn:'Before disposing of government property the asset list is uploaded; anything outside coverage (12 cities) is refused with a reason and referred to field valuation instead of inventing a number.'}
+  useAr:'قبل التصرف في عقارات حكومية تُرفع قائمة الأصول؛ ما يقع خارج التغطية (%%CITIES%% مدينة) يُرفض مسبّبًا ويُحال إلى تقييم ميداني بدل اختلاق رقم.',
+  useEn:'Before disposing of government property the asset list is uploaded; anything outside coverage (%%CITIES%% cities) is refused with a reason and referred to field valuation instead of inventing a number.'}
 ];
+/* D458: estimator anchors/defaults live in data.json impact_estimator. */
+const estDefaults=()=>((typeof DATA!=='undefined'&&DATA&&DATA.impact_estimator&&DATA.impact_estimator.defaults)||{});
 const EST_INPUTS=[
- ['N','عدد طلبات التقييم سنويًا','Valuation requests per year',[16000,50000,150000],'scenario'],
- ['a','حصة المعالَجة عبر المنظومة %','Share processed through the system %',[30,60,90],'scenario'],
- ['tm','زمن التقييم اليدوي (ساعة)','Manual valuation time (hours)',[4,8,16],'scenario'],
- ['ta','زمن التقييم بمساعدة المنظومة (ساعة)','System-assisted time (hours)',[0.5,1,2],'scenario'],
- ['d0','معدل المنازعات/التظلمات %','Dispute/appeal rate %',[5,10,15],'scenario'],
- ['r','الخفض النسبي في المنازعات %','Relative dispute reduction %',[10,25,40],'scenario'],
- ['c','تكلفة ساعة العمل (جنيه) — CAPMAS 2024','Hourly labour cost (EGP) — CAPMAS 2024',[29,78,91],'capmas']];
+ ['N','عدد طلبات التقييم سنويًا','Valuation requests per year','scenario'],
+ ['a','حصة المعالَجة عبر المنظومة %','Share processed through the system %','scenario'],
+ ['tm','زمن التقييم اليدوي (ساعة)','Manual valuation time (hours)','scenario'],
+ ['ta','زمن التقييم بمساعدة المنظومة (ساعة)','System-assisted time (hours)','scenario'],
+ ['d0','معدل المنازعات/التظلمات %','Dispute/appeal rate %','scenario'],
+ ['r','الخفض النسبي في المنازعات %','Relative dispute reduction %','scenario'],
+ ['c','تكلفة ساعة العمل (جنيه) — CAPMAS 2024','Hourly labour cost (EGP) — CAPMAS 2024','capmas']];
 let estVals=null;
 function estValidate(v){  // D210: ordering/percent/assisted<=manual/negatives — visible invalid state, no silent clamp
  const errs=[];const col=[L('منخفض','Low'),L('أوسط','Base'),L('مرتفع','High')];
@@ -101,7 +153,7 @@ function estCompute(v){  // called only with validated inputs (D210)
  return [0,1,2].map(i=>{
   const processed=Number(v.N[i])*pct(v.a[i]);
   const hours=processed*(Number(v.tm[i])-Number(v.ta[i]));
-  return {processed,hours,years:hours/2244,disputes:processed*pct(v.d0[i])*pct(v.r[i]),value:hours*Number(v.c[i])};});
+  return {processed,hours,years:hours/(((typeof DATA!=='undefined'&&DATA&&DATA.impact_estimator&&DATA.impact_estimator.staff_year_hours)||2244)),disputes:processed*pct(v.d0[i])*pct(v.r[i]),value:hours*Number(v.c[i])};});
 }
 /* D221: the form opens blank — never a prefilled fake case. Examples are explicit buttons. */
 let govSingle={entity:0,ref:'',city:'New Cairo',district:'',compound:'',ptype:'Apartment',finishing:'Fully Finished',payment:'Cash',years:'',down:'',area:'',beds:'',baths:'',asking:''};
@@ -120,8 +172,8 @@ const GOV_GUIDES=[  // D220: one practical guided example per entity (illustrati
   ar:'مثال موجَّه لمصلحة الضرائب المصرية (بيانات توضيحية): قيمة مصرّح بها 12,000,000 جنيه لوحدة 120 م² بالقاهرة الجديدة. المنصة لا تحسب أي ضريبة؛ راجع شارة الانحراف (داخل/أعلى/أقل من النطاق) وعلّم الصف للمراجعة البشرية عند الحاجة.',
   en:'Guided example for the Egyptian Tax Authority (illustrative data): declared value 12,000,000 EGP for a 120 m² New Cairo unit. The platform computes no tax; check the deviation pill (inside/above/below range) and flag for human review if needed.'},
  {ref:'GUIDE-ASSET',city:'Giza',district:'',area:100,beds:2,baths:1,asking:'',
-  ar:'مثال موجَّه لجهاز إدارة والتصرف في الأموال المستردة والمتحفظ عليها (بيانات توضيحية): أصل بالجيزة 100 م² — عينة رقيقة (n=3) موسومة. المباني/الأراضي/الصناعي بلا بيانات كافية وتُحال إلى تقييم ميداني؛ للمحفظة الكاملة استخدم التقييم الجماعي.',
-  en:'Guided example for the Recovered and Seized Assets Management Authority (illustrative data): Giza asset, 100 m² — thin sample (n=3) flagged. Buildings/land/industrial lack data and are referred to field valuation; use bulk valuation for a full portfolio.'},
+  ar:'مثال موجَّه لجهاز إدارة والتصرف في الأموال المستردة والمتحفظ عليها (بيانات توضيحية): أصل بالجيزة 100 م² — عينة رقيقة (n=%%GIZA_N%%) موسومة. المباني/الأراضي/الصناعي بلا بيانات كافية وتُحال إلى تقييم ميداني؛ للمحفظة الكاملة استخدم التقييم الجماعي.',
+  en:'Guided example for the Recovered and Seized Assets Management Authority (illustrative data): Giza asset, 100 m² — thin sample (n=%%GIZA_N%%) flagged. Buildings/land/industrial lack data and are referred to field valuation; use bulk valuation for a full portfolio.'},
  {ref:'GUIDE-GAGS',city:'New Capital',district:'',area:130,beds:3,baths:2,asking:11000000,
   ar:'مثال موجَّه للهيئة العامة للخدمات الحكومية (بيانات توضيحية): أصل حكومي بالعاصمة الإدارية 130 م² بسعر 11,000,000 جنيه قبل التصرف. راجع الانحراف والموثوقية، ثم أضفه إلى قائمة المراجعة؛ للمحفظة استخدم التقييم الجماعي مع اختيار الجهة.',
   en:'Guided example for the General Authority for Government Services (illustrative data): state asset in the New Capital, 130 m², priced 11,000,000 EGP before disposal. Check deviation and reliability, then add to the review queue; for a portfolio use bulk valuation with the entity selected.'}];
@@ -170,8 +222,8 @@ function sanitizeGovSingleLast(r){  // D249: strict shape; stored range/ppsqm/de
      en:'Model note: a tree model — the estimate can stay flat at large areas (saturation) instead of rising steadily; the per-m² figure there is not a linear price.'}); /* D336 */
  const asking=(inp.askingPrice===null||inp.askingPrice===undefined)?null:num(inp.askingPrice);
  if(inp.askingPrice!==null&&inp.askingPrice!==undefined&&(asking===null||asking<=0))return null;
- const beds=(inp.bedrooms===null||inp.bedrooms===undefined)?3:num(inp.bedrooms);
- const baths=(inp.bathrooms===null||inp.bathrooms===undefined)?2:num(inp.bathrooms);
+ const beds=(inp.bedrooms===null||inp.bedrooms===undefined)?(((typeof DATA!=='undefined'&&DATA&&DATA.num_defaults)||{}).bedrooms??3):num(inp.bedrooms);
+ const baths=(inp.bathrooms===null||inp.bathrooms===undefined)?(((typeof DATA!=='undefined'&&DATA&&DATA.num_defaults)||{}).bathrooms??2):num(inp.bathrooms);
  if(beds===null||baths===null||!Number.isInteger(beds)||!Number.isInteger(baths)||beds<0||beds>20||baths<0||baths>20)return null;
  /* D257: every stored field bounded like the live validator */
  if(typeof inp.district!=='string'||inp.district.length>200||typeof inp.compound!=='string'||inp.compound.length>200)return null; /* D348 */
@@ -181,7 +233,8 @@ function sanitizeGovSingleLast(r){  // D249: strict shape; stored range/ppsqm/de
  const yrs=num(inp.installmentYears),dwn=num(inp.downPaymentPercent);
  if(yrs===null||dwn===null||yrs<0||yrs>30||dwn<0||dwn>100)return null;
  if(_payC!=='Cash'&&(!(Number.isInteger(yrs)&&yrs>=1&&yrs<=30)||!(dwn>0&&dwn<=100)))return null;
- const q=0.5128;  // D209: recompute range/ppsqm/deviation on restore
+ const q=(typeof MODEL!=='undefined'&&MODEL&&isFinite(Number(MODEL.range_relative_q)))?Number(MODEL.range_relative_q):null;  // D209/D458: q from model.json
+ if(q===null)return null;  // D458: no range without model.json q
  const relN=(r.reliability&&typeof r.reliability==='object')?num(r.reliability.n):null;
  return {ok:true,ref:r.ref,
   input:{city:inp.city,district:str(inp.district),compound:str(inp.compound),
@@ -271,7 +324,7 @@ function govSingleResultHTML(){  // D219/D211: result re-rendered from state —
   +L('لم يُحسب تقييم فردي بعد. املأ الحقول أو شغّل مثالًا عمليًا/موجَّهًا.','No single valuation calculated yet. Fill the fields or run a worked/guided example.');
  const ent=ENTITIES[govSingle.entity]||ENTITIES[0];
  const rel=r.reliability?(r.reliability.thin?L('عينة رقيقة','Thin sample'):L('حجم عينة المدينة','City sample size'))+' n='+(r.reliability.n||0)
-   +' — '+L('النطاق ±51.28% وMAPE 30.39% لا يتقلصان بحجم العينة','the ±51.28% range and 30.39% MAPE do not shrink with sample size'):'';
+   +' — '+L('النطاق ±%%Q%%% وMAPE %%MAPE_R%%% لا يتقلصان بحجم العينة','the ±%%Q%%% range and %%MAPE_R%%% MAPE do not shrink with sample size'):'';
  const asking=r.input.askingPrice;
  const pill=(typeof asking==='number'&&asking>0&&typeof r.askingDev==='number')
   ?`<br>${L('انحراف السعر المطلوب/المصرّح به عن التقدير','Asking/declared price deviation from estimate')}: <span class="pct">${govFmtDev(r.askingDev)}</span> `
@@ -284,7 +337,7 @@ function govSingleResultHTML(){  // D219/D211: result re-rendered from state —
  ${L('النطاق','Range')}: <bdi dir="ltr">${fmt(r.low)} – ${fmt(r.high)}</bdi> ${L('جنيه','EGP')} · ${fmt(r.ppsqm)} ${L('جنيه/م²','EGP/m²')} · ${L('الموثوقية','Reliability')}: ${esc(rel)}${pill}${govAreaContext(r)}<br>
  ${(r.input.areaSqm<=30||r.input.areaSqm>=1000)?`<br><span class="pill warn">${L('تنبيه حدود المساحة','Area-boundary caution')}</span> <span class="small">${L('المساحة قرب حد النطاق المسموح (20–2000 م²)؛ الاستقراء عند الحدود استرشادي ويحتاج مراجعة ميدانية قبل الاعتماد.','Area is near the allowed-range boundary (20–2000 m²); boundary extrapolation is indicative and needs field review before reliance.')}</span>`:''}
  ${Array.isArray(r.notes)&&r.notes.length?'<span class="small muted">'+esc(r.notes.map(n=>(n&&typeof n==='object')?String(n[document.documentElement.lang]||n.en||n.ar||''):String(n??'')).join(' '))+'</span><br>':''}
- <span class="small muted">${L('أساس أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة.','Asking-price basis (906 listings), not executed transactions; subject to human/committee review.')}</span><br>
+ <span class="small muted">${L('أساس أسعار طلب معلنة (%%LISTINGS%% إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة.','Asking-price basis (%%LISTINGS%% listings), not executed transactions; subject to human/committee review.')}</span><br>
  <div class="actions"><button class="btn-soft" type="button" id="govSingleDownload" ${govSingleStale?'disabled':''}>${L('تنزيل النتيجة','Download result')}</button>
  <button class="btn-soft" type="button" id="govSinglePrint" ${govSingleStale?'disabled':''}>${L('طباعة النتيجة','Print result')}</button>
  <a class="btn btn-soft" href="#valuation" data-gov-why>${L('المماثلات ولماذا هذا الرقم؟ (قسم التقييم)','Comparables & why this number? (Valuation)')}</a></div>`;
@@ -292,7 +345,7 @@ function govSingleResultHTML(){  // D219/D211: result re-rendered from state —
 function renderGov(){
  const el=$('applyGov'); if(!el) return;
  const _keepBulk=$('govReviewQueue'),_keepAudit=$('govAuditPanel');
- if(!estVals){estVals={};EST_INPUTS.forEach(([k,,,d])=>estVals[k]=d.slice());}
+ if(!estVals||EST_INPUTS.some(([k])=>!Array.isArray(estVals[k])||estVals[k].length<3)){const _d=estDefaults();estVals={};EST_INPUTS.forEach(([k])=>estVals[k]=Array.isArray(_d[k])?_d[k].slice():[]);}
  const tiles=ENTITIES.map((e,ei)=>`<article class="card gov-tile"><h3>${ei+1}. ${esc(L(e.ar,e.en))}</h3>
   <p class="small muted">${esc(isAr()?e.en:e.ar)}</p>
   <p class="small">${esc(L(e.toolsAr,e.toolsEn))}</p>
@@ -308,11 +361,11 @@ function renderGov(){
   <div class="actions"><button class="btn-gold" type="button" data-gov-single="${ei}">${L('قيّم عقارًا لهذه الجهة','Value a property for this entity')}</button>
   <button class="btn-soft" type="button" data-gov-tool="bulk">${L('التقييم الجماعي CSV','Bulk CSV valuation')}</button>
   <button class="btn-soft" type="button" data-gov-guide="${ei}">${L('مثال عملي موجَّه','Guided example')}</button></div></article>`).join('');
- const estRows=EST_INPUTS.map(([k,ar,en,,src])=>`<tr><td>${esc(L(ar,en))} <span class="pill ${src==='capmas'?'info':'warn'}">${src==='capmas'?'CAPMAS 2024':L('افتراض سيناريو','scenario assumption')}</span></td>${[0,1,2].map(i=>`<td><input type="text" inputmode="decimal" autocomplete="off" id="est-${k}-${i}" name="est-${k}-${i}" data-est="${k}" data-i="${i}" value="${isFinite(estVals[k][i])?estVals[k][i]:''}" aria-label="${esc(L(ar,en))} — ${[L('منخفض','Low'),L('أوسط','Base'),L('مرتفع','High')][i]}"></td>`).join('')}</tr>`).join('');
+ const estRows=EST_INPUTS.map(([k,ar,en,src])=>`<tr><td>${esc(L(ar,en))} <span class="pill ${src==='capmas'?'info':'warn'}">${src==='capmas'?'CAPMAS 2024':L('افتراض سيناريو','scenario assumption')}</span></td>${[0,1,2].map(i=>`<td><input type="text" inputmode="decimal" autocomplete="off" id="est-${k}-${i}" name="est-${k}-${i}" data-est="${k}" data-i="${i}" value="${isFinite(estVals[k][i])?estVals[k][i]:''}" aria-label="${esc(L(ar,en))} — ${[L('منخفض','Low'),L('أوسط','Base'),L('مرتفع','High')][i]}"></td>`).join('')}</tr>`).join('');
  el.innerHTML=`
  <div class="kicker">${L('للجهات الحكومية','For government bodies')}</div><h2>${L8('مكتب الجهات الحكومية','Government Workbench','Espace de travail des entités gouvernementales','Рабочее место государственных органов','政府机构工作台','政府機関ワークベンチ','정부 기관 워크벤치','Arbeitsbereich der Regierungsstellen')}</h2>${draftNote()}
- <p class="muted">${L('منظومة حكومية أولًا لدعم الجهات الأربع المستهدفة في تحدي RE-01. التقييم استرشادي دائمًا وأداة مساعدة للمختصين ولجان التقييم، وليس بديلًا عن التقييم البشري المعتمد. لا تقدير لأي قيمة ضريبية هنا، ولا بيانات حكومية مُدّعاة: كل ما يظهر هو بيانات المنصة المنشورة (906 إعلانات طلب) — لا صفقات منفذة، لا ملفات ضريبية، لا سجلات ملكية. والمواطن يستخدم واجهة استعلام عامة بنفس المحرك، وليس مستفيدًا مستهدفًا.',
- 'A government-first system supporting the four RE-01 target bodies. Valuation is always indicative, a support tool for specialists and valuation committees, not a replacement for approved human valuation. No tax value is estimated here and no government data is claimed: everything shown is the platform’s published data (906 asking listings) — no executed transactions, tax files or ownership records. Citizens use a public query interface on the same engine and are not a target beneficiary.')}</p>
+ <p class="muted">${L('منظومة حكومية أولًا لدعم الجهات الأربع المستهدفة في تحدي RE-01. التقييم استرشادي دائمًا وأداة مساعدة للمختصين ولجان التقييم، وليس بديلًا عن التقييم البشري المعتمد. لا تقدير لأي قيمة ضريبية هنا، ولا بيانات حكومية مُدّعاة: كل ما يظهر هو بيانات المنصة المنشورة (%%LISTINGS%% إعلانات طلب) — لا صفقات منفذة، لا ملفات ضريبية، لا سجلات ملكية. والمواطن يستخدم واجهة استعلام عامة بنفس المحرك، وليس مستفيدًا مستهدفًا.',
+ 'A government-first system supporting the four RE-01 target bodies. Valuation is always indicative, a support tool for specialists and valuation committees, not a replacement for approved human valuation. No tax value is estimated here and no government data is claimed: everything shown is the platform’s published data (%%LISTINGS%% asking listings) — no executed transactions, tax files or ownership records. Citizens use a public query interface on the same engine and are not a target beneficiary.')}</p>
  <h3>${L('ابدأ باختيار جهتك','Start by choosing your entity')}</h3>
  <div class="grid2" id="govEntityTiles">${tiles}</div>
  <div class="panel" id="govWorkspace" style="margin-top:16px"><h3>${L('مساحة العمل العملية','Practical workspace')}</h3>
@@ -327,11 +380,11 @@ function renderGov(){
  <a href="api-docs.html" target="_blank" rel="noopener">${L('توثيق واجهات برمجة التطبيقات (نموذج أولي)','API documentation (prototype)')}</a> ·
  <a href="known-value-test.html" target="_blank" rel="noopener">${L('اختبار القيمة المعروفة (نموذج أولي)','Known-value test (prototype)')}</a></p></div>
  <form class="panel" id="govSingleForm" novalidate style="margin-top:16px"><h3>${L('تقييم عقار واحد — للجهة الحكومية','Single-property valuation — for the government entity')}</h3>
- <p class="small muted">${L('النموذج يفتح فارغًا — لا حالة جاهزة. املأ الحقول أو شغّل «مثال عملي» (بيانات توضيحية موسومة). الحساب بنفس النموذج والتحقق والرفض المسبّب عند غياب البيانات. الأساس أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة، والتقدير استرشادي.','The form opens blank — no ready-made case. Fill the fields or run the “Worked example” (labelled illustrative data). Computed with the same model, validation and reasoned refusal where data is absent. Basis: advertised asking prices (906 listings), not executed transactions; the estimate is indicative.')}</p>
+ <p class="small muted">${L('النموذج يفتح فارغًا — لا حالة جاهزة. املأ الحقول أو شغّل «مثال عملي» (بيانات توضيحية موسومة). الحساب بنفس النموذج والتحقق والرفض المسبّب عند غياب البيانات. الأساس أسعار طلب معلنة (%%LISTINGS%% إعلانات)، ليست صفقات منفذة، والتقدير استرشادي.','The form opens blank — no ready-made case. Fill the fields or run the “Worked example” (labelled illustrative data). Computed with the same model, validation and reasoned refusal where data is absent. Basis: advertised asking prices (%%LISTINGS%% listings), not executed transactions; the estimate is indicative.')}</p>
  <div id="govGuideNote" class="result" ${govGuideNote?'':'style="display:none"'}>${esc(govGuideNote)}</div>
  <div class="row"><div><label for="govSingleEntity">${L('الجهة الطالبة','Requesting entity')}</label><select id="govSingleEntity">${ENTITIES.map((e,ei)=>`<option value="${ei}" ${govSingle.entity===ei?'selected':''}>${esc(L(e.ar,e.en))}</option>`).join('')}</select></div>
  <div><label for="govSingleRef">${L('الرقم المرجعي','Reference ID')}</label><input id="govSingleRef" type="text" value="${esc(govSingle.ref)}" placeholder="${L('مثال: ملف-2026-001 — إن تُرك فارغًا استُخدم مرجع تلقائي موسوم','Example: CASE-2026-001 — if left empty a labelled automatic reference is used')}"></div></div>
- <div class="row"><div><label for="govSingleCity">${L('المدينة (12 مدينة مغطاة)','City (12 covered cities)')}</label><select id="govSingleCity">${govCities().map(c=>`<option value="${esc(c)}" ${govSingle.city===c?'selected':''}>${esc(govCityLabel(c))}</option>`).join('')}</select></div>
+ <div class="row"><div><label for="govSingleCity">${L('المدينة (%%CITIES%% مدينة مغطاة)','City (%%CITIES%% covered cities)')}</label><select id="govSingleCity">${govCities().map(c=>`<option value="${esc(c)}" ${govSingle.city===c?'selected':''}>${esc(govCityLabel(c))}</option>`).join('')}</select></div>
  <div><label for="govSingleDistrict">${L('الحي','District')}</label><select id="govSingleDistrict"><option value="">${L('غير محدد','Unspecified')}</option>${govDistricts(govSingle.city).map(d=>`<option value="${esc(d)}" ${govSingle.district===d?'selected':''}>${esc(govDistrictLabel(d))}</option>`).join('')}</select></div></div>
  <div class="row"><div><label for="govSingleCompound">${L('الكمبوند (اختياري)','Compound (optional)')}</label><input id="govSingleCompound" type="text" value="${esc(govSingle.compound)}"></div>
  <div><label for="govSingleType">${L('نوع العقار','Property type')}</label><select id="govSingleType">${GOV_TYPES.map(([v,ar])=>`<option value="${esc(v)}" ${govSingle.ptype===v?'selected':''}>${esc(L(ar,v))}</option>`).join('')}</select>
@@ -352,8 +405,8 @@ function renderGov(){
  <h3 style="margin-top:16px">${L('الجهات الأربع المستهدفة وأدوات كل جهة','The four target entities and each entity’s tools')}</h3>
  <div class="grid2" id="govEntityTabs">${cards}</div>
  <div class="panel" id="govReviewQueue" tabindex="-1" style="margin-top:16px"><h3 id="govBulkTitle" tabindex="-1">${L('التقييم الجماعي وقائمة المراجعة','Bulk valuation and review queue')}</h3>
- <p class="small muted">${L('ارفع ملف CSV — الأعمدة: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice. المدينة والمساحة إلزاميتان؛ الحد الأقصى 5,000 صف بيانات في الملف الواحد (قسّم القوائم الأكبر إلى ملفات أصغر)؛ تُقبل الترويسات والقيم العربية بما فيها أسماء الأحياء العربية. الصفوف غير الصالحة تُرفض بسبب معلن ولا يُختلق لها رقم. تشغيل جماعي جديد يستبدل صفوف الجماعي السابقة فقط ويحفظ الصفوف الفردية المضافة إلى القائمة (موسومة المصدر). أساس النموذج: أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ MAPE عشوائي 30.39% / حجب كمبوندات 36.75%؛ النطاق ±51.28%.',
- 'Upload a CSV — columns: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice. City and area are required; cap 5,000 data rows per file (split larger lists into smaller files); Arabic headers/values are accepted, including Arabic district names. Invalid rows are refused with a stated reason; no number is invented. A new bulk run replaces only prior bulk rows and preserves queued single rows (source-labelled). Model basis: advertised asking prices (906 listings), not executed transactions; MAPE 30.39% random / 36.75% compound holdout; range ±51.28%.')}</p>
+ <p class="small muted">${L('ارفع ملف CSV — الأعمدة: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice. المدينة والمساحة إلزاميتان؛ الحد الأقصى 5,000 صف بيانات في الملف الواحد (قسّم القوائم الأكبر إلى ملفات أصغر)؛ تُقبل الترويسات والقيم العربية بما فيها أسماء الأحياء العربية. الصفوف غير الصالحة تُرفض بسبب معلن ولا يُختلق لها رقم. تشغيل جماعي جديد يستبدل صفوف الجماعي السابقة فقط ويحفظ الصفوف الفردية المضافة إلى القائمة (موسومة المصدر). أساس النموذج: أسعار طلب معلنة (%%LISTINGS%% إعلانات)، ليست صفقات منفذة؛ MAPE عشوائي %%MAPE_R%%% / حجب كمبوندات %%MAPE_C%%%؛ النطاق ±%%Q%%%.',
+ 'Upload a CSV — columns: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice. City and area are required; cap 5,000 data rows per file (split larger lists into smaller files); Arabic headers/values are accepted, including Arabic district names. Invalid rows are refused with a stated reason; no number is invented. A new bulk run replaces only prior bulk rows and preserves queued single rows (source-labelled). Model basis: advertised asking prices (%%LISTINGS%% listings), not executed transactions; MAPE %%MAPE_R%%% random / %%MAPE_C%%% compound holdout; range ±%%Q%%%.')}</p>
  <div class="row"><div><label for="govBulkEntity">${L('الجهة الطالبة (للتقييم الجماعي والتصدير)','Requesting entity (for bulk valuation and export)')}</label>
  <select id="govBulkEntity">${ENTITIES.map((e,ei)=>`<option value="${ei}" data-ar="${esc(e.ar)}" data-en="${esc(e.en)}" ${govSingle.entity===ei?'selected':''}>${esc(L(e.ar,e.en))}</option>`).join('')}</select></div>
  <div><label for="govOperator">${L('اسم المشغّل (يُسجَّل في سجل التدقيق)','Operator name (recorded in the audit trail)')}</label>
@@ -381,8 +434,8 @@ function renderGov(){
  <div class="panel" style="margin-top:16px"><h3>${L('الخريطة السعرية للمناطق المتجانسة','Homogeneous-area price map')}</h3>
  <p>${L('وسيط سعر المتر لكل منطقة بحسب نوع الاستخدام من الأطلس، مع مؤشر تجانس لكل منطقة (السعر + خليط الأنواع + المستوى العمراني).','Median EGP/m² per area by use type from the atlas, with a homogeneity index per area (price + type mix + urban level).')} <a href="#valuation" data-gov-pricemap>${L('افتح الأطلس ومؤشر التجانس مباشرة','Open the atlas and homogeneity index directly')}</a></p></div>
  <div class="panel" style="margin-top:16px"><h3>${L('تقدير الأثر على أداء وزارة المالية (سيناريوهات)','Ministry of Finance impact estimator (scenarios)')}</h3>
- <p class="small muted">${L('لا خط أساس رسمي (الدليل الرسمي RE-01)؛ ستة مدخلات افتراضات سيناريو موسومة بلا مصدر عام، وتكلفة الساعة من CAPMAS 2024. المخرجات نطاقات دائمًا لا رقم منفرد، وقيمة الوقت المحرَّر ليست توفيرًا نقديًا (لا تكاليف مخصومة). الحد الأدنى لعدد الطلبات 16,000 حد أعلى تقريبي لا تقدير طلب. سنة العمل = 2,244 ساعة (187×12، قطاع عام). قواعد الإدخال: قيم ≥ صفر، نسب 0–100، منخفض ≤ أوسط ≤ مرتفع، والزمن المساعَد لا يتجاوز اليدوي — المخالفة تُظهر حالة غير صالحة ولا يُطبع نطاق.',
- 'No official baseline exists (RE-01 guide); six inputs are labelled scenario assumptions with no public source, hourly cost is CAPMAS 2024. Outputs are always ranges, never a single figure, and freed-time value is not a cash saving (no costs deducted). The 16,000 low request count is an approximate upper bound, not a demand estimate. One staff-year = 2,244 hours (187×12, public sector). Input rules: values ≥ 0, percentages 0–100, Low ≤ Base ≤ High, assisted time ≤ manual — a violation shows an invalid state and prints no range.')}</p>
+ <p class="small muted">${L('لا خط أساس رسمي (الدليل الرسمي RE-01)؛ ستة مدخلات افتراضات سيناريو موسومة بلا مصدر عام، وتكلفة الساعة من CAPMAS 2024. المخرجات نطاقات دائمًا لا رقم منفرد، وقيمة الوقت المحرَّر ليست توفيرًا نقديًا (لا تكاليف مخصومة). الحد الأدنى لعدد الطلبات %%EST_N_LOW%% حد أعلى تقريبي لا تقدير طلب. سنة العمل = %%STAFF_YEAR%% ساعة (187×12، قطاع عام). قواعد الإدخال: قيم ≥ صفر، نسب 0–100، منخفض ≤ أوسط ≤ مرتفع، والزمن المساعَد لا يتجاوز اليدوي — المخالفة تُظهر حالة غير صالحة ولا يُطبع نطاق.',
+ 'No official baseline exists (RE-01 guide); six inputs are labelled scenario assumptions with no public source, hourly cost is CAPMAS 2024. Outputs are always ranges, never a single figure, and freed-time value is not a cash saving (no costs deducted). The %%EST_N_LOW%% low request count is an approximate upper bound, not a demand estimate. One staff-year = %%STAFF_YEAR%% hours (187×12, public sector). Input rules: values ≥ 0, percentages 0–100, Low ≤ Base ≤ High, assisted time ≤ manual — a violation shows an invalid state and prints no range.')}</p>
  <div class="table-scroll"><table><thead><tr><th>${L('المدخل','Input')}</th><th>${L('منخفض','Low')}</th><th>${L('أوسط','Base')}</th><th>${L('مرتفع','High')}</th></tr></thead><tbody>${estRows}</tbody></table></div>
  <div class="actions"><button class="btn-soft" type="button" id="estReset">${L('إعادة القيم الافتراضية','Reset defaults')}</button></div>
  <div id="estOut" class="result" aria-live="polite"></div></div>
@@ -475,19 +528,19 @@ function renderGov(){
       +(_inp.paymentMethod&&_inp.paymentMethod!=='Cash'?' ('+(_inp.installmentYears||'')+' '+L('سنة','years')+'، '+L('مقدم','down')+' '+(_inp.downPaymentPercent||'')+'%)':'')
       +' · '+_inp.areaSqm+' م² · '+L('غرف','beds')+' '+(_inp.bedrooms??'')+' · '+L('حمامات','baths')+' '+(_inp.bathrooms??''),
     L('التقدير','Estimate')+': '+fmt(r.estimate)+' '+L('جنيه','EGP'),
-    L('النطاق','Range')+': '+fmt(r.low)+' – '+fmt(r.high)+' '+L('جنيه','EGP')+' (±51.28%، '+L('أساس النطاق: خطأ النموذج المعلن','range basis: published model error')+')',
+    L('النطاق','Range')+': '+fmt(r.low)+' – '+fmt(r.high)+' '+L('جنيه','EGP')+' (±%%Q%%%، '+L('أساس النطاق: خطأ النموذج المعلن','range basis: published model error')+')',
     fmt(r.ppsqm)+' '+L('جنيه/م²','EGP/m²'),
     (typeof _inp.askingPrice==='number'&&_inp.askingPrice>0)
       ?L('السعر المطلوب/المصرّح به','Asking/declared price')+': '+fmt(_inp.askingPrice)+' '+L('جنيه','EGP')
        +' · '+L('الانحراف عن التقدير','deviation from estimate')+': '+govFmtDev(r.askingDev)
       :L('السعر المطلوب/المصرّح به: غير مُدخل','Asking/declared price: not entered'),
     L('الموثوقية','Reliability')+': '+(r.reliability?('n='+(r.reliability.n||0)+(r.reliability.thin?' — '+L('عينة رقيقة','thin sample'):'')):'')
-      +' · MAPE 30.39% ('+L('تقسيم عشوائي','random split')+') / 36.75% ('+L('حجب كمبوندات','compound holdout')+')',
+      +' · MAPE %%MAPE_R%%% ('+L('تقسيم عشوائي','random split')+') / %%MAPE_C%%% ('+L('حجب كمبوندات','compound holdout')+')',
     _ctx?L('سياق المنطقة (وسيط/تجانس)','Area context (median/homogeneity)')+': '+_ctx:'',
     L('لماذا قد يختلف الوسيط عن التقدير؟ التقدير خاص بهذه الوحدة وخصائصها، والوسيط تجميع أسعار طلب في المنطقة وليس هدفًا.','Why can the median differ? The estimate is unit-specific; the median aggregates area asking prices and is not a target.'),
     (_inp.areaSqm<=30||_inp.areaSqm>=1000)?L('تنبيه حدود المساحة: استقراء الحدود استرشادي ويحتاج مراجعة ميدانية.','Area-boundary caution: boundary extrapolation is indicative and needs field review.'):'',
     ...(Array.isArray(r.notes)?r.notes.map(n=>(n&&typeof n==='object')?String(n[document.documentElement.lang]||n.en||n.ar||''):String(n??'')):[]), /* D336 notes incl. saturation */
-    L('المصدر/الأساس: أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة. لا بيانات حكومية مُدّعاة.','Source/basis: advertised asking prices (906 listings), not executed transactions; subject to human/committee review. No government data claimed.')
+    L('المصدر/الأساس: أسعار طلب معلنة (%%LISTINGS%% إعلانات)، ليست صفقات منفذة؛ يخضع لمراجعة بشرية ولجنة. لا بيانات حكومية مُدّعاة.','Source/basis: advertised asking prices (%%LISTINGS%% listings), not executed transactions; subject to human/committee review. No government data claimed.')
    ].filter(Boolean).join('\n');
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+txt],{type:'text/plain;charset=utf-8'}));
    a.download='gov-single-'+r.ref+'.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);});}
@@ -583,10 +636,10 @@ function fraRows(){
   R('أعلى وأفضل استخدام','Highest and best use','not'),
   R('الأسلوب: السوق (نموذج + مماثلات)','Approach: Market (model + comparables)',thin?'partial':'covered',
     'الدخل: غير مغطى (الإيجار لا يُشتق من البيع). التكلفة: مرجع سياقي فقط، لا تدخل في الرقم.','Income: not covered (rent is not derived from sale). Cost: context reference only, not in the number.'),
-  R('البيانات ومصادرها','Data and sources',thin?'partial':'covered','906 إعلانات طلب منظفة؛ أحدث شهر 2026-11.','906 cleaned asking listings; latest month 2026-11.'),
+  R('البيانات ومصادرها','Data and sources',thin?'partial':'covered','%%LISTINGS%% إعلانات طلب منظفة؛ أحدث شهر %%LATEST_MONTH%%.','%%LISTINGS%% cleaned asking listings; latest month %%LATEST_MONTH%%.'),
   R('العوامل البيئية والاجتماعية والحوكمة','ESG factors','not'),
   R('الحقوق والقيمة الإيجارية','Rights and market rent','partial','فحوص الملكية إرشادية فقط؛ الإيجار استرشادي منفصل.','Title checks are guidance only; rent is a separate indicative figure.'),
-  R('المنهجية والخطأ معلنان','Method and error disclosed','covered','الأساس أسعار طلب؛ MAPE المدمج 30.39% عشوائي / 36.75% حجب كمبوندات.','Asking-price basis; compact-model MAPE 30.39% random / 36.75% compound holdout.'),
+  R('المنهجية والخطأ معلنان','Method and error disclosed','covered','الأساس أسعار طلب؛ MAPE المدمج %%MAPE_R%%% عشوائي / %%MAPE_C%%% حجب كمبوندات.','Asking-price basis; compact-model MAPE %%MAPE_R%%% random / %%MAPE_C%%% compound holdout.'),
   R('الاستقلال والإفصاح والمراجعة والحفظ','Independence, disclosure, review, retention','not','من اختصاص التقييم المرخّص؛ لا مقيّم ولا أرشيف خادمي هنا.','Belongs to licensed valuation; no valuer or server archive here.'),
   R('هوية المقيّم وتوقيعه','Valuer identity and signature','not','تقدير استرشادي آلي بلا مقيّم مرخّص.','Automated indicative estimate with no licensed valuer.')];
 }
@@ -620,7 +673,7 @@ function renderStandards(){
  <h3>${L('حدود هذا التقدير — اقرأ قبل الاعتماد عليه','Limits of this estimate — read before relying on it')}</h3>
  <ul>
  <li>${L('تقدير استرشادي آلي، ليس تقييمًا صادرًا عن خبير مقيد لدى الهيئة، ولا يغني عن التقييم المرخّص عند الحاجة (تمويل، قوائم مالية، نزاع، تصرف رسمي).','An indicative automated estimate, not a valuation by an FRA-registered expert, and no substitute for a licensed valuation where needed (finance, financial statements, dispute, formal disposal).')}</li>
- <li>${L('الأخطاء المعلنة محسوبة مقابل أسعار الطلب في 906 إعلانات منظفة، لا مقابل صفقات منفذة ولا قيم مرجعية معتمدة. لا توجد لدينا بيانات صفقات منفذة.','Published errors are measured against asking prices in 906 cleaned listings, not executed transactions or approved reference values. We hold no executed-transaction data.')}</li>
+ <li>${L('الأخطاء المعلنة محسوبة مقابل أسعار الطلب في %%LISTINGS%% إعلانات منظفة، لا مقابل صفقات منفذة ولا قيم مرجعية معتمدة. لا توجد لدينا بيانات صفقات منفذة.','Published errors are measured against asking prices in %%LISTINGS%% cleaned listings, not executed transactions or approved reference values. We hold no executed-transaction data.')}</li>
  <li>${L('أسلوب السوق فقط؛ لا أسلوب دخل (الإيجار لا يُشتق من سعر البيع) ولا أسلوب تكلفة كطريقة تقييم. لا ESG في الرقم، ولا أعلى وأفضل استخدام، ولا أساس قيمة رسمي.','Market Approach only; no Income Approach (rent is never derived from sale price) and no Cost Approach as a valuation method. No ESG in the number, no highest-and-best-use, no formal basis of value.')}</li>
  <li>${L('إحداثيات الموقع للقرب فقط ولا تدخل في رقم التقدير. لا معاينة ميدانية ولا حفظ سجلات 5 سنوات في هذه النسخة — الحسابات داخل متصفحك.','Pin coordinates are for proximity only and do not enter the estimate. No field inspection and no 5-year record retention in this version — calculations run in your browser.')}</li>
  <li>${L('عند غياب البيانات يمتنع التقرير عن رقم بدل اختلاقه؛ والعينة الرقيقة تُعلَّم وتُخفَّض الثقة.','Where data is absent the report abstains rather than inventing a number; thin samples are flagged and confidence reduced.')}</li></ul></div>
@@ -738,8 +791,8 @@ function renderRentSection(){
  if(!locs.includes(rentSel.loc))rentSel.loc=locs.includes('New Cairo - city centre')?'New Cairo - city centre':locs[0];
  const opt=(v,cur,label)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(label||v)}</option>`;
  el.innerHTML=`<div class="kicker">${L('الإيجار بذات الأهمية','Rent as an equal section')}</div><h2>${L8('الإيجار الشهري','Monthly Rent','Loyer mensuel','Ежемесячная аренда','月租金','月額賃料','월 임대료','Monatsmiete')}</h2>${draftNote()}
- <p class="muted">${L('كل أرقام الإيجار هنا استرشادية، من بيانات إيجار فقط، ولا تُشتق أبدًا من سعر البيع. تنبيه: قسم التقييم فيه أيضًا اختصار سريع لشريحة إيجار؛ البابان من بيانات الإيجار نفسها لكن بشرائح مختلفة (مثلًا وسيط القاهرة الجديدة 24,000 هناك مقابل متوسط وسط المدينة 3 غرف 28,500 هنا)، فتختلف الأرقام بحسب الشريحة والمصدر والمقياس — وكل رقم موسوم. لا يوجد نموذج إيجار مدرّب. الرقم هو الرقم الوسطي لشريحة واحدة مطابقة (وسيط أو متوسط أو قيمة معتادة كما يصفه مصدره)، وصفوف المستوى ب الاستشهادية تُنتج أرقامًا موسومة بدرجتها ومصدرها وفترتها.',
- 'Every rent figure here is indicative, from rent data only, and is never derived from a sale price. Note: the valuation section also has a quick rent-slice shortcut; both doors use the same rent data but different segment slices (e.g. New Cairo median 24,000 there vs centre 3-room average 28,500 here), so figures differ by segment, source and measure — each is labelled. There is no trained rent model. The figure is the central figure of one matching segment (median, average or typical, as its source describes it); Tier B citation-grade rows produce figures labelled by tier, source and period.')}</p>
+ <p class="muted">${L('كل أرقام الإيجار هنا استرشادية، من بيانات إيجار فقط، ولا تُشتق أبدًا من سعر البيع. تنبيه: قسم التقييم فيه أيضًا اختصار سريع لشريحة إيجار؛ البابان من بيانات الإيجار نفسها لكن بشرائح مختلفة (مثلًا وسيط القاهرة الجديدة %%RENT_MED%% هناك مقابل متوسط وسط المدينة 3 غرف %%RENT_AVG%% هنا)، فتختلف الأرقام بحسب الشريحة والمصدر والمقياس — وكل رقم موسوم. لا يوجد نموذج إيجار مدرّب. الرقم هو الرقم الوسطي لشريحة واحدة مطابقة (وسيط أو متوسط أو قيمة معتادة كما يصفه مصدره)، وصفوف المستوى ب الاستشهادية تُنتج أرقامًا موسومة بدرجتها ومصدرها وفترتها.',
+ 'Every rent figure here is indicative, from rent data only, and is never derived from a sale price. Note: the valuation section also has a quick rent-slice shortcut; both doors use the same rent data but different segment slices (e.g. New Cairo median %%RENT_MED%% there vs centre 3-room average %%RENT_AVG%% here), so figures differ by segment, source and measure — each is labelled. There is no trained rent model. The figure is the central figure of one matching segment (median, average or typical, as its source describes it); Tier B citation-grade rows produce figures labelled by tier, source and period.')}</p>
  <form class="panel" id="applyRentForm" novalidate><h3>${L('مقدّر الإيجار الشهري','Monthly Rent Estimator')}</h3>
  <div class="row"><div><label for="rentGov">${L('المحافظة','Governorate')}</label><select id="rentGov">${govs.map(g=>opt(g,rentSel.gov,rentPlaceLabel(g))).join('')}</select></div>
  <div><label for="rentCity">${L('المدينة','City')}</label><select id="rentCity">${cities.map(c=>opt(c,rentSel.city,rentPlaceLabel(c))).join('')}</select></div></div>
@@ -754,8 +807,8 @@ function renderRentSection(){
  <div class="actions"><button class="btn-gold" type="submit" id="rentGo">${L('اعرض الإيجار الاسترشادي','Show indicative rent')}</button></div>
  <div id="applyRentResult" class="result" aria-live="polite"></div><div id="applyRentWhy"></div></form>
  <div class="panel"><h3>${L('بطاقة المنهجية — الإيجار الاسترشادي','Methodology card — indicative rent')}</h3>
- <p>${L('المصدر: 92 شريحة صالحة من أصل 107 شرائح إيجار في بيانات المنصة (15 مستبعدة أبدًا ولا تُعرض كأرقام) + 58 مؤشر منطقة. كل شريحة تحمل مصدرها وفترتها كما وردت. القاعدة: الرقم الوسطي لشريحة واحدة مطابقة بسلّم مطابقة موسوم المستوى (L0 مطابقة تامة ← L3 بديل في المدينة نفسها ← مؤشر منطقة منفصل ← لا بيانات)؛ لا نموذج مدرّب، ولا اشتقاق من سعر البيع، ولا متوسط بين مصادر، ولا وسيط محسوب من نطاق. النطاق هو نطاق المصدر الموثق للشريحة نفسها؛ إن غاب قيل «لا نطاق موثق». الحدود: لا صفقات منفذة؛ لا شريحة مفروشة برقم وسطي؛ المساحة بلا أثر إلا في 3 شرائح من دليل بوابة واحدة؛ الاستوديو نطاق فقط؛ الشرائح تغطي 7 محافظات فقط وبقية المحافظات مؤشرات مناطق استرشادية منفصلة.',
- 'Sources: 92 eligible segments of 107 rent segments in the platform data (15 always excluded, never shown as figures) + 58 zone indicators. Every segment carries its source and period as stated. Rule: the central figure of one matching segment down a labelled matching ladder (L0 exact → L3 same-city fallback → separate zone indicator → no data); no trained model, never derived from a sale price, never averaged across sources, never a median computed from a range. The range is the source’s documented range for that segment; if absent, the page says so. Limits: no executed transactions; no furnished segment carries a central figure; area matters in only 3 segments from one portal guide; studio is range-only; segments cover only 7 governorates, the rest have separate indicative zone indicators.')}</p></div>`;
+ <p>${L('المصدر: %%RENT_VALID%% شريحة صالحة من أصل %%RENT_SEG%% شرائح إيجار في بيانات المنصة (%%RENT_EXCL%% مستبعدة أبدًا ولا تُعرض كأرقام) + %%RENT_ZONES%% مؤشر منطقة. كل شريحة تحمل مصدرها وفترتها كما وردت. القاعدة: الرقم الوسطي لشريحة واحدة مطابقة بسلّم مطابقة موسوم المستوى (L0 مطابقة تامة ← L3 بديل في المدينة نفسها ← مؤشر منطقة منفصل ← لا بيانات)؛ لا نموذج مدرّب، ولا اشتقاق من سعر البيع، ولا متوسط بين مصادر، ولا وسيط محسوب من نطاق. النطاق هو نطاق المصدر الموثق للشريحة نفسها؛ إن غاب قيل «لا نطاق موثق». الحدود: لا صفقات منفذة؛ لا شريحة مفروشة برقم وسطي؛ المساحة بلا أثر إلا في 3 شرائح من دليل بوابة واحدة؛ الاستوديو نطاق فقط؛ الشرائح تغطي %%RENT_SEG_GOVS%% محافظات فقط وبقية المحافظات مؤشرات مناطق استرشادية منفصلة.',
+ 'Sources: %%RENT_VALID%% eligible segments of %%RENT_SEG%% rent segments in the platform data (%%RENT_EXCL%% always excluded, never shown as figures) + %%RENT_ZONES%% zone indicators. Every segment carries its source and period as stated. Rule: the central figure of one matching segment down a labelled matching ladder (L0 exact → L3 same-city fallback → separate zone indicator → no data); no trained model, never derived from a sale price, never averaged across sources, never a median computed from a range. The range is the source’s documented range for that segment; if absent, the page says so. Limits: no executed transactions; no furnished segment carries a central figure; area matters in only 3 segments from one portal guide; studio is range-only; segments cover only %%RENT_SEG_GOVS%% governorates, the rest have separate indicative zone indicators.')}</p></div>`;
  const upd=()=>{rentSel={gov:$('rentGov').value,city:$('rentCity').value,loc:$('rentLoc2').value,ptype:$('rentType').value,rooms:$('rentRooms2').value,area:(typeof window!=='undefined'&&window.dcParseNum)?window.dcParseNum($('rentArea2').value):parseFloat($('rentArea2').value),furn:$('rentFurn2').value};};
  $('rentGov').addEventListener('change',()=>{upd();rentSel.city='';rentSel.loc='';renderRentSection();});
  $('rentCity').addEventListener('change',()=>{upd();rentSel.loc='';renderRentSection();});
@@ -766,7 +819,7 @@ function showRent(keep){
  const out=$('applyRentResult'),why=$('applyRentWhy'); if(!out)return;
  const sel=rentSel;
  if(!(sel.area>0&&sel.area<=2000)){rentLast=null;out.textContent=L('أدخل مساحة صالحة أكبر من صفر وحتى 2000 م²؛ لم يُحسب أي إيجار.','Enter a valid area above 0 and up to 2000 m²; no rent was calculated.');why.innerHTML='';return;}
- if(sel.ptype!=='Apartment'){out.innerHTML=`<b>${L('لا بيانات كافية — لا رقم','Not enough data — no figure')}</b><br>${L('كل شرائح الإيجار الـ107 شقق؛ لا رقم مستعار من نوع آخر.','All 107 rent segments are apartments; no figure is borrowed from another type.')}`;why.innerHTML='';rentLast=null;return;}
+ if(sel.ptype!=='Apartment'){out.innerHTML=`<b>${L('لا بيانات كافية — لا رقم','Not enough data — no figure')}</b><br>${L('كل شرائح الإيجار الـ%%RENT_SEG%% شقق؛ لا رقم مستعار من نوع آخر.','All %%RENT_SEG%% rent segments are apartments; no figure is borrowed from another type.')}`;why.innerHTML='';rentLast=null;return;}
  const {level,row}=rentEstimate(sel);
  if(!row){
   const zones=(typeof DATA!=='undefined'&&DATA&&DATA.rent_zones)||[];
@@ -832,20 +885,22 @@ function showRent(keep){
 }
 
 /* ---------------- Property types (16) ---------------- */
-const TYPES16=[['Apartment','شقة',521],['Villa','فيلا',117],['Chalet','شاليه',80],['Townhouse','تاون هاوس',51],
- ['Compound Project','مشروع كمبوند',44],['Commercial','تجاري',26],['Twin House','توين هاوس',20],['Duplex','دوبلكس',18],
- ['Studio','استوديو',9],['Penthouse','بنتهاوس',5],['Hotel Apartment','شقة فندقية',5],['Medical','طبي',4],
- ['iVilla','آي فيلا',4],['Building','مبنى',1],['Industrial','صناعي',0],['Hotel','فندقي (مستقل)',0]];
+/* D458: type names/labels are structure; counts come from data.json type_counts. */
+const TYPES16=[['Apartment','شقة'],['Villa','فيلا'],['Chalet','شاليه'],['Townhouse','تاون هاوس'],
+ ['Compound Project','مشروع كمبوند'],['Commercial','تجاري'],['Twin House','توين هاوس'],['Duplex','دوبلكس'],
+ ['Studio','استوديو'],['Penthouse','بنتهاوس'],['Hotel Apartment','شقة فندقية'],['Medical','طبي'],
+ ['iVilla','آي فيلا'],['Building','مبنى'],['Industrial','صناعي'],['Hotel','فندقي (مستقل)']]
+;
 function renderTypes(){
  const el=$('applyTypes'); if(!el)return;
  el.innerHTML=`<div class="panel" style="margin-top:16px"><h3>${L('أنواع العقارات الستة عشر','The sixteen property types')}</h3>
- <p class="small muted">${L('14 نوعًا مدعومًا ببيانات (العدد من 906 إعلانات منظفة؛ وإعلان واحد بلا نوع) ونوعان مقترحان بلا بيانات حاليًا. الأساس: أسعار طلب معلنة، وليست صفقات منفذة. النوع التجاري يشمل الإداري (لا بيانات تدعم الفصل). «مبنى» (إعلان واحد) بلا كود نموذج منفصل ويُعامل كغير محدد حتى إعادة تدريب موثقة. الأنواع رقيقة العينة (أقل من 20 إعلانًا، مثل الشقة الفندقية والطبي) قد تعطي تقديرات متطابقة عند المدخلات نفسها إذا لم يفرّق النموذج بينها هناك — التطابق لا يعني تساوي القيمة السوقية، ونتيجة الجهات الحكومية تُفصح عنه لكل صف.',
- '14 data-backed types (counts of 906 cleaned listings; one listing has no type) and two proposed no-data types. Basis: advertised asking prices, not executed transactions. Commercial includes administrative (no data supports a split). “Building” (1 listing) has no separate model code and is treated as unspecified until a documented retrain. Thin-sample types (under 20 listings, e.g. Hotel Apartment and Medical) can produce identical estimates at the same inputs when the model does not split on type there — that coincidence does not mean equal market value, and the government result discloses it per row.')}</p>
+ <p class="small muted">${L('%%TYPES_BACKED%% نوعًا مدعومًا ببيانات (العدد من %%LISTINGS%% إعلانات منظفة؛ و%%UNTYPED%% إعلان بلا نوع) و%%TYPES_NODATA%% نوع مقترح بلا بيانات حاليًا. الأساس: أسعار طلب معلنة، وليست صفقات منفذة. النوع التجاري يشمل الإداري (لا بيانات تدعم الفصل). «مبنى» (%%BUILDING_N%% إعلان) بلا كود نموذج منفصل ويُعامل كغير محدد حتى إعادة تدريب موثقة. الأنواع رقيقة العينة (أقل من 20 إعلانًا، مثل الشقة الفندقية والطبي) قد تعطي تقديرات متطابقة عند المدخلات نفسها إذا لم يفرّق النموذج بينها هناك — التطابق لا يعني تساوي القيمة السوقية، ونتيجة الجهات الحكومية تُفصح عنه لكل صف.',
+ '%%TYPES_BACKED%% data-backed types (counts of %%LISTINGS%% cleaned listings; %%UNTYPED%% listing has no type) and %%TYPES_NODATA%% proposed no-data types. Basis: advertised asking prices, not executed transactions. Commercial includes administrative (no data supports a split). “Building” (%%BUILDING_N%% listing) has no separate model code and is treated as unspecified until a documented retrain. Thin-sample types (under 20 listings, e.g. Hotel Apartment and Medical) can produce identical estimates at the same inputs when the model does not split on type there — that coincidence does not mean equal market value, and the government result discloses it per row.')}</p>
  <div class="table-scroll"><table><thead><tr><th>${L('النوع','Type')}</th><th>${L('إعلانات نظيفة','Clean listings')}</th><th>${L('الحالة','Status')}</th></tr></thead><tbody>
- ${TYPES16.map(([en,ar,n])=>`<tr><td>${esc(L(ar,en))}</td><td>${n} / 906</td><td>${n===0?`<span class="pill warn">${L('مقترَح — بلا بيانات، لا تقدير','Proposed — no data, no estimate')}</span>`:n<20?`<span class="pill warn">${L('عينة رقيقة (<20)','Thin sample (<20)')}</span>`:`<span class="pill good">${L('مدعوم ببيانات','Data-backed')}</span>`}</td></tr>`).join('')}
+ ${TYPES16.map(([en,ar])=>{const n=((typeof DATA!=='undefined'&&DATA&&DATA.type_counts&&DATA.type_counts.counts)||{})[en]??0;return `<tr><td>${esc(L(ar,en))}</td><td>${n} / ${dcFillNums('%%LISTINGS%%')}</td><td>${n===0?`<span class="pill warn">${L('مقترَح — بلا بيانات، لا تقدير','Proposed — no data, no estimate')}</span>`:n<20?`<span class="pill warn">${L('عينة رقيقة (<20)','Thin sample (<20)')}</span>`:`<span class="pill good">${L('مدعوم ببيانات','Data-backed')}</span>`}</td></tr>`}).join('')}
  </tbody></table></div>
- <p><b>${L('الأرض فئة أصول وليست نوع عقار في التقييم.','Land is an asset class, not a valuation type.')}</b> ${L('يلزم لتقييمها: المساحة، الواجهة، الاستخدام المسموح، المرافق، طريق الوصول. الأسعار المنشورة (23 سعرًا من مصادر رسمية: 3 طرح رسمي و20 تعريفة رسمية لاستخدام صناعي) سياق فقط وليست تقييمًا.',
- 'Valuing it requires area, frontage, permitted use, utilities and road access. Published prices (23 official-source prices: 3 official offerings, 20 official-tariff industrial) are context only, not a valuation.')}</p></div>`;
+ <p><b>${L('الأرض فئة أصول وليست نوع عقار في التقييم.','Land is an asset class, not a valuation type.')}</b> ${L('يلزم لتقييمها: المساحة، الواجهة، الاستخدام المسموح، المرافق، طريق الوصول. الأسعار المنشورة (%%LAND_N%% سعرًا من مصادر رسمية: %%LAND_OFF%% طرح رسمي و%%LAND_IND%% تعريفة رسمية لاستخدام صناعي) سياق فقط وليست تقييمًا.',
+ 'Valuing it requires area, frontage, permitted use, utilities and road access. Published prices (%%LAND_N%% official-source prices: %%LAND_OFF%% official offerings, %%LAND_IND%% official-tariff industrial) are context only, not a valuation.')}</p></div>`;
   // D245: Industrial/Hotel options labelled in all 8 languages and
   // re-labelled on every render (language switch included).
   const _noDataLabel=v=>{const M={
@@ -868,10 +923,10 @@ document.addEventListener('submit',e=>{
  try{if(typeof state!=='undefined')state.valuation=null;}catch(err){}
  const out=$('valuationResult');
  const msg=t==='Industrial'
-  ?L('لا توجد إعلانات صناعية في بياناتنا (0 إعلان من 906). لم يُدرَّب نموذج على هذا النوع، ولا يوجد رقم تقديري. للتقييم يلزم: إعلانات بيع/إيجار لمنشآت صناعية مماثلة، أو تكلفة إحلال مبانٍ صناعية، وسعر أرض المنطقة الصناعية، وحالة التراخيص والاشتراطات البيئية. الأسلوب المعمول به عند توفر البيانات: أسلوب التكلفة أساسًا مع السوق للتحقق، وفق قرار الرقابة المالية 191 لسنة 2026.',
-      'No industrial listings exist in our data (0 of 906). No model is trained on this type and there is no estimate. Valuation would require comparable industrial sale/rent listings, or industrial replacement costs, industrial-zone land price, and licensing/environmental status. Applicable approach once data exists: primarily cost, with market as a check, per FRA Decision 191/2026.')
-  :L('لا توجد فنادق مستقلة في بياناتنا (0 إعلان من 906). «شقة فندقية» نوع مختلف ولا تُستخدم بديلًا. لم يُدرَّب نموذج على هذا النوع، ولا يوجد رقم تقديري. للتقييم يلزم: إيرادات تشغيلية (إشغال وأسعار غرف وتكاليف تشغيل)، أو صفقات بيع فنادق مماثلة، وتصنيف الفندق وحالته. الأسلوب المعمول به عند توفر البيانات: أسلوب الدخل أساسًا، وفق قرار الرقابة المالية 191 لسنة 2026.',
-      'No standalone hotels exist in our data (0 of 906). A “hotel apartment” is a different type and is not a substitute. No model is trained on this type and there is no estimate. Valuation would require operating revenue (occupancy, room rates, operating costs) or comparable hotel sales, plus classification and condition. Applicable approach once data exists: primarily income, per FRA Decision 191/2026.');
+  ?L('لا توجد إعلانات صناعية في بياناتنا (0 إعلان من %%LISTINGS%%). لم يُدرَّب نموذج على هذا النوع، ولا يوجد رقم تقديري. للتقييم يلزم: إعلانات بيع/إيجار لمنشآت صناعية مماثلة، أو تكلفة إحلال مبانٍ صناعية، وسعر أرض المنطقة الصناعية، وحالة التراخيص والاشتراطات البيئية. الأسلوب المعمول به عند توفر البيانات: أسلوب التكلفة أساسًا مع السوق للتحقق، وفق قرار الرقابة المالية 191 لسنة 2026.',
+      'No industrial listings exist in our data (0 of %%LISTINGS%%). No model is trained on this type and there is no estimate. Valuation would require comparable industrial sale/rent listings, or industrial replacement costs, industrial-zone land price, and licensing/environmental status. Applicable approach once data exists: primarily cost, with market as a check, per FRA Decision 191/2026.')
+  :L('لا توجد فنادق مستقلة في بياناتنا (0 إعلان من %%LISTINGS%%). «شقة فندقية» نوع مختلف ولا تُستخدم بديلًا. لم يُدرَّب نموذج على هذا النوع، ولا يوجد رقم تقديري. للتقييم يلزم: إيرادات تشغيلية (إشغال وأسعار غرف وتكاليف تشغيل)، أو صفقات بيع فنادق مماثلة، وتصنيف الفندق وحالته. الأسلوب المعمول به عند توفر البيانات: أسلوب الدخل أساسًا، وفق قرار الرقابة المالية 191 لسنة 2026.',
+      'No standalone hotels exist in our data (0 of %%LISTINGS%%). A “hotel apartment” is a different type and is not a substitute. No model is trained on this type and there is no estimate. Valuation would require operating revenue (occupancy, room rates, operating costs) or comparable hotel sales, plus classification and condition. Applicable approach once data exists: primarily income, per FRA Decision 191/2026.');
  if(out)out.innerHTML=`<span class="pill warn">${L('لا يمكن تقدير هذا النوع حاليًا','This type cannot be valued yet')}</span> ${esc(msg)}`;
  const comp=$('comparables'); if(comp)comp.innerHTML='<p>'+L('لا مماثلات — نوع بلا بيانات.','No comparables — a no-data type.')+'</p>';
  const ex=$('applyExpansion'); if(ex)ex.innerHTML='';
@@ -1001,8 +1056,8 @@ function fillMethodAdd(div){
  <p><a href="known-value-test.html" target="_blank" rel="noopener">${L('اختبار القيمة المعروفة (نموذج أولي): يوضح إجراء مقارنة التقديرات بقيم مرجعية، دون ادعاء دقة معتمدة.','Known-value test (prototype): demonstrates the procedure for comparing estimates with reference values, without claiming an approved accuracy.')}</a></p>
  <p><a href="api-docs.html" target="_blank" rel="noopener">${L('توثيق واجهات برمجة التطبيقات (نموذج أولي للمرحلة الثانية — لا مخرج مرحلة أولى؛ لا شيء منشور بعد).','API documentation (Phase 2 prototype — not a Phase 1 deliverable; nothing published yet).')}</a></p>
  <p><a href="#standards">${L('المعايير المهنية — قرار الرقابة المالية 191 لسنة 2026 كإطار عام.','Professional Standards — FRA Decision 191/2026 as a general framework.')}</a> · <a href="#government">${L('مكتب الجهات الحكومية','Government Workbench')}</a> · <a href="#rent">${L('الإيجار الشهري المستقل','Independent monthly rent')}</a></p>
- <p class="small muted">${L('الإيجار: 107 شرائح (92 صالحة) و58 مؤشر منطقة عبر 27 محافظة؛ الشرائح في 7 محافظات فقط. التغطية الجغرافية: 27 محافظة و321 مدينة و224 حيًا و9,007 قرية.',
- 'Rent: 107 segments (92 eligible) and 58 zone indicators across 27 governorates; segments in only 7 governorates. Geographic coverage: 27 governorates, 321 cities, 224 districts and 9,007 villages.')}</p></div>`;
+ <p class="small muted">${L('الإيجار: %%RENT_SEG%% شرائح (%%RENT_VALID%% صالحة) و%%RENT_ZONES%% مؤشر منطقة عبر %%RENT_GOVS%% محافظة؛ الشرائح في %%RENT_SEG_GOVS%% محافظات فقط. التغطية الجغرافية: %%GEO_GOV%% محافظة و%%GEO_CITY%% مدينة و%%GEO_DIST%% حيًا و%%GEO_VILL%% قرية.',
+ 'Rent: %%RENT_SEG%% segments (%%RENT_VALID%% eligible) and %%RENT_ZONES%% zone indicators across %%RENT_GOVS%% governorates; segments in only %%RENT_SEG_GOVS%% governorates. Geographic coverage: %%GEO_GOV%% governorates, %%GEO_CITY%% cities, %%GEO_DIST%% districts and %%GEO_VILL%% villages.')}</p></div>`;
 }
 function saleLabel(){
  const inv=$('investor'); if(!inv||$('applySaleLabel'))return;
@@ -1070,6 +1125,6 @@ document.addEventListener('submit',e=>{
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{renderAllApply();loadHomog();});
 else{renderAllApply();loadHomog();}
 let dataTries=0;const dataWait=setInterval(()=>{dataTries++;
- if(typeof DATA!=='undefined'&&DATA){clearInterval(dataWait);captureGovSingle();renderGov();renderRentSection();renderTypes();}
+ if(typeof DATA!=='undefined'&&DATA){clearInterval(dataWait);captureGovSingle();renderGov();renderRentSection();renderTypes();renderStandards();const _ma=$('applyMethodAdd');if(_ma)fillMethodAdd(_ma);}
  if(dataTries>100)clearInterval(dataWait);},200);
 })();

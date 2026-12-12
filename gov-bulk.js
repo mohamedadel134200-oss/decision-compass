@@ -34,7 +34,7 @@ let lastStatus = null;      // D219: {ar,en} so a language switch re-renders bul
 const COVERED_CITIES = ['New Cairo','Cairo','Alexandria','6th of October','Sheikh Zayed','New Capital','North Coast','Ain Sokhna','Red Sea','Mostakbal City','Madinaty','Giza'];
 const CITY_AR_FALLBACK = {'New Cairo':'القاهرة الجديدة','Cairo':'القاهرة','Alexandria':'الإسكندرية','6th of October':'6 أكتوبر','Sheikh Zayed':'الشيخ زايد','New Capital':'العاصمة الإدارية','North Coast':'الساحل الشمالي','Ain Sokhna':'العين السخنة','Red Sea':'البحر الأحمر','Mostakbal City':'المستقبل','Madinaty':'مدينتي','Giza':'الجيزة'};
 const TYPE_AR = {Apartment:'شقة',Villa:'فيلا',Chalet:'شاليه',Townhouse:'تاون هاوس','Twin House':'توين هاوس',Duplex:'دوبلكس',Studio:'استوديو',Penthouse:'بنتهاوس','Hotel Apartment':'شقة فندقية',Commercial:'تجاري',Medical:'طبي',iVilla:'آي فيلا','Compound Project':'مشروع كمبوند',Building:'مبنى',Industrial:'صناعي',Hotel:'فندقي مستقل',Land:'أرض'};
-const TYPE_N = {Apartment:521,Villa:117,Chalet:80,Townhouse:51,'Compound Project':44,Commercial:26,'Twin House':20,Duplex:18,Studio:9,Penthouse:5,'Hotel Apartment':5,Medical:4,iVilla:4,Building:1,Industrial:0,Hotel:0};  // D224: thin-type disclosure
+const typeN = p => { const c=(BDATA&&BDATA.type_counts&&BDATA.type_counts.counts)||{}; return (p in c)?Number(c[p]):undefined; };  // D224/D458: counts from data.json type_counts
 const MODEL_TYPES = ['Apartment','Chalet','Commercial','Compound Project','Duplex','Hotel Apartment','Medical','Penthouse','Studio','Townhouse','Twin House','Villa','iVilla'];
 function cityLabelAr(c){
   if (BDATA && BDATA.city_ar && BDATA.city_ar[c]) return BDATA.city_ar[c];
@@ -87,15 +87,15 @@ const STR = {
     audit:'سجل التدقيق', auditEmpty:'لا أحداث بعد.', colRef:'المرجع', colCity:'المدينة', colDist:'الحي', colType:'النوع', colArea:'المساحة م²',
     colEst:'التقدير (جنيه)', colLow:'الأدنى', colHigh:'الأعلى', colPpsqm:'جنيه/م²', colRel:'الموثوقية', colStatus:'الحالة', colAct:'إجراء', colReason:'سبب الرفض',
     approve:'اعتماد', flag:'تعليم', saveFlag:'حفظ التعليم', cancel:'إلغاء', flagReason:'سبب التعليم', reasonReq:'أدخل سبب التعليم قبل الحفظ.', notes:'ملاحظات', thin:'عينة رقيقة',
-    modelNote:'أساس النموذج: أسعار طلب معلنة (906 إعلانات)، ليست صفقات منفذة. MAPE عشوائي 30.39% / حجب كمبوندات 36.75%. النطاق ±51.28%.',
+    modelNote:'أساس النموذج: أسعار طلب معلنة (%%LISTINGS%% إعلانات)، ليست صفقات منفذة. MAPE عشوائي %%MAPE_R%%% / حجب كمبوندات %%MAPE_C%%%. النطاق ±%%Q%%%.',
     dupWarn:'تحذير: مراجع مكررة في الملف — تُتتبَّع مراجعة كل صف على حدة: ',
     restored:'استُعيدت نتائج التشغيل السابق — الملف: ',
     operatorLabel:'اسم المشغّل (يُسجَّل في سجل التدقيق)', operatorPh:'مثال: مراجع مصلحة الضرائب العقارية',
     csvLabel:'ملف CSV — الأعمدة: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice (تُقبل الترويسات العربية أيضًا)',
-    csvHelp:'المدينة والمساحة إلزاميتان. المدن المغطاة 12 مدينة فقط. المساحة 20–2000 م²، والغرف والحمامات أعداد صحيحة بين 0 و20. الحد الأقصى 5,000 صف بيانات في الملف الواحد؛ قسّم القوائم الأكبر إلى ملفات أصغر. الحي والكمبوند اختياريان؛ النوع والتشطيب والغرف والحمامات لها افتراضيات موثقة (Apartment / Fully Finished / 3 / 2). تُقبل أسماء المدن والأحياء العربية والأرقام العربية المشرقية. الصفوف غير الصالحة تُرفض بسبب معلن ولا يُختلق لها رقم.',
+    csvHelp:'المدينة والمساحة إلزاميتان. المدن المغطاة %%CITIES%% مدينة فقط. المساحة 20–2000 م²، والغرف والحمامات أعداد صحيحة بين 0 و20. الحد الأقصى 5,000 صف بيانات في الملف الواحد؛ قسّم القوائم الأكبر إلى ملفات أصغر. الحي والكمبوند اختياريان؛ النوع والتشطيب والغرف والحمامات لها افتراضيات موثقة (Apartment / Fully Finished / %%BEDS%% / %%BATHS%%). تُقبل أسماء المدن والأحياء العربية والأرقام العربية المشرقية. الصفوف غير الصالحة تُرفض بسبب معلن ولا يُختلق لها رقم.',
     resultsH:'النتائج', refusedH:'الصفوف المرفوضة', auditNote:'كل حدث يُسجَّل بالمشغّل والوقت والإجراء والمرجع، ويُحفظ في localStorage في هذا النموذج الأولي. لا يُرسَل شيء إلى أي خادم. السجل إلحاقي فقط — لا يوجد زر لمسحه في الواجهة (قرار حوكمة، 12 ديسمبر 2026).',
     limitsH:'حدود معلنة', limit2:'التقييم استرشادي — أداة مساعدة للمختصين ولجان التقييم، وليس بديلًا عن التقييم البشري المعتمد (نص الدليل الرسمي RE-01).',
-    limit3:'التغطية: 12 مدينة فقط. الجيزة عينة رقيقة (n=3). خارج التغطية = رفض مسبّب، لا رقم.',
+    limit3:'التغطية: %%CITIES%% مدينة فقط. الجيزة عينة رقيقة (n=%%GIZA_N%%). خارج التغطية = رفض مسبّب، لا رقم.',
     limit4:'الإيجار غير مشمول في هذا النموذج الأولي — النموذج المدمج يقدّر سعر البيع فقط.',
     limit5:'النتائج وقائمة المراجعة واسم المشغّل تُحفظ محليًا وتُستعاد بعد إعادة تحميل الصفحة؛ والمراجعات تُتتبَّع لكل صف على حدة حتى مع تكرار المرجع نفسه.',
     limit6:'لا حسابات ولا إرسال ولا حفظ خادمي في هذا النموذج الأولي.', flagReasonLabel:'السبب (إلزامي)', flagReasonPh:'مثال: السعر المطلوب أعلى من النطاق بكثير — يحتاج مراجعة لجنة' },
@@ -106,21 +106,38 @@ const STR = {
     audit:'Audit trail', auditEmpty:'No events yet.', colRef:'Ref', colCity:'City', colDist:'District', colType:'Type', colArea:'Area m²',
     colEst:'Estimate (EGP)', colLow:'Low', colHigh:'High', colPpsqm:'EGP/m²', colRel:'Reliability', colStatus:'Status', colAct:'Action', colReason:'Refusal reason',
     approve:'Approve', flag:'Flag', saveFlag:'Save flag', cancel:'Cancel', flagReason:'Flag reason', reasonReq:'Enter a flag reason before saving.', notes:'Notes', thin:'Thin sample',
-    modelNote:'Model basis: advertised asking prices (906 listings), not executed transactions. MAPE random 30.39% / compound holdout 36.75%. Range ±51.28%.',
+    modelNote:'Model basis: advertised asking prices (%%LISTINGS%% listings), not executed transactions. MAPE random %%MAPE_R%%% / compound holdout %%MAPE_C%%%. Range ±%%Q%%%.',
     dupWarn:'Warning: duplicate referenceIds in this file — each row is reviewed separately: ',
     restored:'Restored the previous run — file: ',
     operatorLabel:'Operator name (recorded in the audit trail)', operatorPh:'Example: Real Estate Taxation Authority reviewer',
     csvLabel:'CSV file — columns: referenceId, city, district, compound, propertyType, finishingStatus, paymentMethod, installmentYears, downPaymentPercent, areaSqm, bedrooms, bathrooms, askingPrice (Arabic headers also accepted)',
-    csvHelp:'City and area are required. Only 12 covered cities. Area 20–2000 m²; bedrooms and bathrooms are whole numbers 0–20. Cap: 5,000 data rows per file; split larger lists into smaller files. District and compound are optional; type, finishing, bedrooms and bathrooms have documented defaults (Apartment / Fully Finished / 3 / 2). Arabic city and district names and Arabic-Indic digits are accepted. Invalid rows are refused with a stated reason; no number is invented.',
+    csvHelp:'City and area are required. Only %%CITIES%% covered cities. Area 20–2000 m²; bedrooms and bathrooms are whole numbers 0–20. Cap: 5,000 data rows per file; split larger lists into smaller files. District and compound are optional; type, finishing, bedrooms and bathrooms have documented defaults (Apartment / Fully Finished / %%BEDS%% / %%BATHS%%). Arabic city and district names and Arabic-Indic digits are accepted. Invalid rows are refused with a stated reason; no number is invented.',
     resultsH:'Results', refusedH:'Refused rows', auditNote:'Every event is recorded with operator, time, action and reference, and stored in localStorage in this prototype. Nothing is sent to any server. The trail is append-only — there is no clear control in the UI (governance decision, 12 Dec 2026).',
     limitsH:'Stated limits', limit2:'Valuation is indicative — a support tool for specialists and valuation committees, not a replacement for an approved human valuation (RE-01 official guide).',
-    limit3:'Coverage: 12 cities only. Giza is a thin sample (n=3). Outside coverage = refusal with a stated reason, no number.',
+    limit3:'Coverage: %%CITIES%% cities only. Giza is a thin sample (n=%%GIZA_N%%). Outside coverage = refusal with a stated reason, no number.',
     limit4:'Rent is not included in this prototype — the compact model estimates sale price only.',
     limit5:'Results, the review queue and the operator name are stored locally and restored after reload; reviews are tracked per row even when references repeat.',
     limit6:'No accounts, no sending and no server-side storage in this prototype.', flagReasonLabel:'Reason (required)', flagReasonPh:'Example: asking price far above the range — needs committee review' }
 };
 let lang = 'ar';
-const t = k => (STR[lang] && STR[lang][k]) || STR.ar[k] || k;
+/* D458: %%TOKEN%% figures injected from data.json/model.json at render. */
+function govFillNums(str){
+ if(typeof str!=='string'||str.indexOf('%%')<0)return str;
+ const k=(BDATA&&BDATA.kpis)||{};
+ const num=v=>(v===null||v===undefined||!isFinite(Number(v)))?'—':Math.round(Number(v)).toLocaleString('en-US');
+ const pct2=v=>(v===null||v===undefined||!isFinite(Number(v)))?'—':Number(v).toFixed(2);
+ const tc=(BDATA&&BDATA.type_counts&&BDATA.type_counts.counts)||{};
+ const map={LISTINGS:num(k.listings),CITIES:num(k.cities),
+  MAPE_R:pct2(BMODEL&&BMODEL.metrics&&BMODEL.metrics.random&&BMODEL.metrics.random.mape),
+  MAPE_C:pct2(BMODEL&&BMODEL.metrics&&BMODEL.metrics.compound_holdout&&BMODEL.metrics.compound_holdout.mape),
+  Q:pct2(BMODEL&&isFinite(Number(BMODEL.range_relative_q))?Number(BMODEL.range_relative_q)*100:null),
+  GIZA_N:num(BDATA&&BDATA.options&&BDATA.options.Giza&&BDATA.options.Giza.n),
+  BUILDING_N:num(tc.Building),INDUSTRIAL_N:num(tc.Industrial),HOTEL_N:num(tc.Hotel),
+  BEDS:num(BDATA&&BDATA.num_defaults&&BDATA.num_defaults.bedrooms),
+  BATHS:num(BDATA&&BDATA.num_defaults&&BDATA.num_defaults.bathrooms)};
+ return str.replace(/%%\s*([A-Z_]+)\s*%%/g,(m,key)=>key in map?String(map[key]):m);
+}
+const t = k => govFillNums((STR[lang] && STR[lang][k]) || STR.ar[k] || k);
 
 /* ------------------------------------------------------------------ model (verbatim from app.js) */
 function predict(features){
@@ -297,7 +314,7 @@ function isArtifactDistrict(city, district){
   return COVERED_CITIES.includes(district); /* D347 own-city included */
 }
 const bi = (ar, en) => ({ ar, en });  // R3: row notes/reasons stored bilingually so the AR/EN toggle re-renders them
-const biText = v => (v && typeof v === 'object') ? (v[document.documentElement.lang] || v[lang] || v.en || v.ar || '') : String(v ?? ''); /* D336 */
+const biText = v => govFillNums((v && typeof v === 'object') ? (v[document.documentElement.lang] || v[lang] || v.en || v.ar || '') : String(v ?? '')); /* D336 */
 function validateRow(raw, idx){
   const ref = raw.referenceid || ('ROW-' + (idx + 1));
   const notes = [];
@@ -307,8 +324,8 @@ function validateRow(raw, idx){
   if (!raw.city) return refuse(bi('المدينة مفقودة.', 'City missing.'));
   const city = canonCity(raw.city.trim());
   if (!city) return { ok:false, ref, input:raw, reason: bi(
-    'مدينة خارج تغطية النموذج: ' + cityLabelAr(raw.city.trim()) + '. المدن المغطاة (12 مدينة): ' + coveredCitiesText() + '. لا رقم لهذه المدينة — تُحال إلى تقييم ميداني/لجنة.',
-    'City outside model coverage: ' + raw.city + '. Covered cities (12): ' + coveredCitiesText() + '. No number for this city — refer to field/committee valuation.') };
+    'مدينة خارج تغطية النموذج: ' + cityLabelAr(raw.city.trim()) + '. المدن المغطاة (%%CITIES%% مدينة): ' + coveredCitiesText() + '. لا رقم لهذه المدينة — تُحال إلى تقييم ميداني/لجنة.',
+    'City outside model coverage: ' + raw.city + '. Covered cities (%%CITIES%%): ' + coveredCitiesText() + '. No number for this city — refer to field/committee valuation.') };
   // district — empty = unspecified (demo default 'غير محدد'); given value must exist for that city
   let district = (raw.district || '').trim();
   if (district === 'غير محدد') district = '';  // A-2: the demo's own default district — same as empty
@@ -361,9 +378,9 @@ function validateRow(raw, idx){
   else { ptype = AR_VALUES.propertyType[ptype] || canonOf(Object.keys(BMODEL.cat_maps.propertyType), ptype) || ptype;
     // D214: Building/Industrial/Hotel/Land are known asset kinds with no usable
     // model data — honest no-data refusal with referral, never "unknown type".
-    const NO_DATA_TYPES = { Building:['مبنى','إعلان واحد فقط في البيانات (1 من 906) ولا كود نموذج منفصل له','only 1 listing in the data (1 of 906) and no separate model code'],
-      Industrial:['صناعي','صفر إعلانات صناعية في البيانات (0 من 906)','zero industrial listings in the data (0 of 906)'],
-      Hotel:['فندقي مستقل','صفر فنادق مستقلة في البيانات (0 من 906)، والشقة الفندقية نوع مختلف لا تُستخدم بديلًا','zero standalone hotels in the data (0 of 906); a hotel apartment is a different type and is not a substitute'],
+    const NO_DATA_TYPES = { Building:['مبنى','%%BUILDING_N%% إعلان فقط في البيانات (%%BUILDING_N%% من %%LISTINGS%%) ولا كود نموذج منفصل له','only %%BUILDING_N%% listing in the data (%%BUILDING_N%% of %%LISTINGS%%) and no separate model code'],
+      Industrial:['صناعي','%%INDUSTRIAL_N%% إعلانات صناعية في البيانات (%%INDUSTRIAL_N%% من %%LISTINGS%%)','%%INDUSTRIAL_N%% industrial listings in the data (%%INDUSTRIAL_N%% of %%LISTINGS%%)'],
+      Hotel:['فندقي مستقل','%%HOTEL_N%% فنادق مستقلة في البيانات (%%HOTEL_N%% من %%LISTINGS%%)، والشقة الفندقية نوع مختلف لا تُستخدم بديلًا','%%HOTEL_N%% standalone hotels in the data (%%HOTEL_N%% of %%LISTINGS%%); a hotel apartment is a different type and is not a substitute'],
       Land:['أرض','الأرض فئة أصول وليست نوع عقار في هذا النموذج','land is an asset class, not a property type in this model'] };
     const ndKey = NO_DATA_TYPES[ptype] ? ptype : ({'مبنى':'Building','صناعي':'Industrial','فندقي':'Hotel','فندقي مستقل':'Hotel','أرض':'Land'})[ptype];
     if (ndKey){ const nd = NO_DATA_TYPES[ndKey]; return { ok:false, ref, input:raw, reason: bi(
@@ -372,9 +389,9 @@ function validateRow(raw, idx){
     if (!(ptype in BMODEL.cat_maps.propertyType)) return refuse(bi('نوع عقار غير معروف: ', 'Unknown property type: '), ptype); }
   // D224: thin-type types can yield estimates identical to another type when the
   // model does not split on type at these inputs — disclose, never imply equal value.
-  if (TYPE_N[ptype] !== undefined && TYPE_N[ptype] < 20)
-    notes.push(bi('نوع بعينة رقيقة (' + TYPE_N[ptype] + ' من 906 إعلانات)؛ قد يتطابق هذا التقدير مع تقدير نوع آخر عند المدخلات نفسها إذا لم يفرّق النموذج بينهما هنا — التطابق لا يعني تساوي القيمة السوقية.',
-                  'Thin-sample type (' + TYPE_N[ptype] + ' of 906 listings); this estimate may coincide with another type at the same inputs if the model does not split on type here — coincidence does not mean equal market value.'));
+  if (typeN(ptype) !== undefined && typeN(ptype) < 20)
+    notes.push(bi('نوع بعينة رقيقة (' + typeN(ptype) + ' من %%LISTINGS%% إعلانات)؛ قد يتطابق هذا التقدير مع تقدير نوع آخر عند المدخلات نفسها إذا لم يفرّق النموذج بينهما هنا — التطابق لا يعني تساوي القيمة السوقية.',
+                  'Thin-sample type (' + typeN(ptype) + ' of %%LISTINGS%% listings); this estimate may coincide with another type at the same inputs if the model does not split on type here — coincidence does not mean equal market value.'));
   // finishing — empty/غير محدد = Fully Finished default; unknown = refuse
   let fin = (raw.finishingstatus || '').trim();
   if (!fin || fin === 'غير محدد'){ fin = 'Fully Finished'; notes.push(bi('التشطيب فارغ/غير محدد — استُخدم الافتراضي: تشطيب كامل.', 'Finishing empty/unspecified — default used: Fully Finished.')); }
@@ -408,9 +425,9 @@ function validateRow(raw, idx){
       return { err: bi(nameAr + ' يجب أن يكون عددًا صحيحًا بين 0 و20 (المُدخل: ' + v + ').', nameEn + ' must be a whole number between 0 and 20 (entered: ' + v + ').') };
     return n;
   };
-  const beds = bb(raw.bedrooms, 3, 'الغرف', 'Bedrooms');
+  const beds = bb(raw.bedrooms, (BDATA&&BDATA.num_defaults&&BDATA.num_defaults.bedrooms)??3, 'الغرف', 'Bedrooms');
   if (beds && beds.err) return refuse(beds.err);
-  const baths = bb(raw.bathrooms, 2, 'الحمامات', 'Bathrooms');
+  const baths = bb(raw.bathrooms, (BDATA&&BDATA.num_defaults&&BDATA.num_defaults.bathrooms)??2, 'الحمامات', 'Bathrooms');
   if (baths && baths.err) return refuse(baths.err);
   // asking price — optional; if present must be a finite number >= 0
   let asking = null;
@@ -438,9 +455,9 @@ function reliability(city){
 function reliabilityLabel(rel){  // R3: label rendered in the CURRENT language, never frozen at run time
   if (!rel || typeof rel.n !== 'number') return '';
   // D224: sample size only — never "adequate" reassurance beside a ±51.28% range.
-  return lang === 'ar'
-    ? (rel.thin ? 'عينة رقيقة' : 'حجم عينة المدينة') + ' n=' + rel.n + ' — النطاق ±51.28% وMAPE 30.39% لا يتقلصان بحجم العينة'
-    : (rel.thin ? 'Thin sample' : 'City sample size') + ' n=' + rel.n + ' — the ±51.28% range and 30.39% MAPE do not shrink with sample size';
+  return govFillNums(lang === 'ar'
+    ? (rel.thin ? 'عينة رقيقة' : 'حجم عينة المدينة') + ' n=' + rel.n + ' — النطاق ±%%Q%%% وMAPE %%MAPE_R%%% لا يتقلصان بحجم العينة'
+    : (rel.thin ? 'Thin sample' : 'City sample size') + ' n=' + rel.n + ' — the ±%%Q%%% range and %%MAPE_R%%% MAPE do not shrink with sample size');
 }
 
 /* ------------------------------------------------------------------ audit trail */
@@ -530,8 +547,8 @@ function validateStoredInput(inp){
   if (payCanon !== 'Cash' && (!(Number.isInteger(years) && years >= 1 && years <= 30) || !(down > 0 && down <= 100))) return null;
   const area = num(inp.areaSqm);
   if (area === null || area < 20 || area > 2000) return null;
-  const beds = (inp.bedrooms === null || inp.bedrooms === undefined) ? 3 : num(inp.bedrooms);
-  const baths = (inp.bathrooms === null || inp.bathrooms === undefined) ? 2 : num(inp.bathrooms);
+  const beds = (inp.bedrooms === null || inp.bedrooms === undefined) ? ((BDATA&&BDATA.num_defaults&&BDATA.num_defaults.bedrooms)??3) : num(inp.bedrooms);
+  const baths = (inp.bathrooms === null || inp.bathrooms === undefined) ? ((BDATA&&BDATA.num_defaults&&BDATA.num_defaults.bathrooms)??2) : num(inp.bathrooms);
   if (beds === null || baths === null || !Number.isInteger(beds) || !Number.isInteger(baths)
       || beds < 0 || beds > 20 || baths < 0 || baths > 20) return null;
   const asking = (inp.askingPrice === null || inp.askingPrice === undefined) ? null : num(inp.askingPrice);
@@ -1031,7 +1048,7 @@ function boot(){
       doRestore();  // D257: recompute-on-restore
       valuedRows.forEach(r => { r.reliability = reliability(r.input.city); });
       if (valuedRows.length) renderAll({ keepFlag:true });
-      setStatus({ ar:'تم تحميل النموذج والبيانات. ' + STR.ar.modelNote, en:'Model and data loaded. ' + STR.en.modelNote });
+      setStatus({ ar:'تم تحميل النموذج والبيانات. ' + govFillNums(STR.ar.modelNote), en:'Model and data loaded. ' + govFillNums(STR.en.modelNote) });
       window.__GOV_BULK_READY__ = true; return; }
     if (tries < 200) setTimeout(wait, 100); else setStatus(t('loadFail')); };
   wait();

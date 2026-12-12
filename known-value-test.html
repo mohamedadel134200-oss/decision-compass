@@ -217,7 +217,7 @@ ar:{
  officialTitle:'كيف يُنفَّذ الاختبار الرسمي عندما تتوفر القيم المرجعية المعتمدة؟',
  officialNote:'حتى ذلك الحين، يبقى MAPE المعروض هنا مقياسًا إجرائيًا على مراجع أسعار طلب ومراجع اصطناعية — وليس دقة معتمدة.',
  limitsTitle:'الحدود الصريحة',
- meta:'النموذج: browser-compact-hist-gradient-boosting · 260 شجرة · مدرّب على 906 إعلانات · الأساس: أسعار طلب لا صفقات منفذة · التاريخ: 2026-12-12',
+ meta:'النموذج: browser-compact-hist-gradient-boosting · {trees} شجرة · مدرّب على {n} إعلانات · الأساس: أسعار طلب لا صفقات منفذة · التاريخ: 2026-12-12',
  footer:'بوصلة العقار — فريق بوصلة القرار · نموذج أولي للمرحلة الثانية منشور ضمن المنصة للتوضيح، وليس مخرجًا للمرحلة الأولى؛ لا قيم مرجعية معتمدة متاحة، فلا تُدّعى دقة معتمدة.',
  cols:['#','المدينة','الحي','الكمبوند','النوع','المساحة (م²)','القيمة المرجعية (جنيه)','أساس المرجع','التقدير (جنيه)','الخطأ المطلق (جنيه)','نسبة الخطأ','الحالة'],
  basisLabel:{'asking-single':'سعر طلب (إعلان واحد)','asking-median':'وسيط أسعار طلب','synthetic':'حالة اصطناعية مُنشأة','self-check':'فحص ذاتي للنموذج','approved-reference':'قيمة مرجعية معتمدة','abstain':'—'},
@@ -230,7 +230,7 @@ ar:{
   reasonInvalidType:'نوع عقار غير معروف — النوع خارج أنواع النموذج، فلا يُنتج تقدير حتى يُصحَّح النوع.',
  statMape:'MAPE', statMed:'الوسيط الأعلى لنسبة الخطأ', statComputed:'حالات محسوبة ومُقيّمة في MAPE', statAbstain:'حالات ممتنعة', statSelf:'الفحص الذاتي',
  mapeNote:'يُحسب MAPE على {n} حالة مُقيّمة فقط؛ يُستبعد الفحص الذاتي إن وُجد (مرجعه تقدير النموذج نفسه، فخطؤه 0% بالتعريف) وتُستبعد الحالات الممتنعة ({a}، بلا تقدير). هذا الرقم يقيس الاتساق مع أسعار الطلب والمراجع الاصطناعية، وليس دقة مقابل قيم رسمية معتمدة.',
- methodItems:['النموذج المدمج حرفيًا من ملف model.json في العرض التجريبي (نفس الأساس 16.088976022339725 ونفس الأشجار الـ260 ونفس خرائط الفئات).','دالة التنبؤ predict()‎ وbuildFeatures()‎ وcatCode()‎ وgeoProfile()‎ منقولة كما هي من app.js في العرض التجريبي.','التحقق المرجعي: القاهرة الجديدة، شقة 120 م²، سعر طلب 12,000,000 جنيه ← التقدير 5,686,502 جنيه (يطابق الرقم المرجعي المعروف).'],
+ methodItems:['النموذج المدمج حرفيًا من ملف model.json في العرض التجريبي (نفس الأساس 16.088976022339725 ونفس الأشجار الـ{trees} ونفس خرائط الفئات).','دالة التنبؤ predict()‎ وbuildFeatures()‎ وcatCode()‎ وgeoProfile()‎ منقولة كما هي من app.js في العرض التجريبي.','التحقق المرجعي: القاهرة الجديدة، شقة 120 م²، سعر طلب 12,000,000 جنيه ← التقدير 5,686,502 جنيه (يطابق الرقم المرجعي المعروف).'],
  officialItems:['تُزوِّد الجهة المختصة الفريق بمجموعة اختبار من عقارات بقيم معتمدة لديها، دون كشف القيم للفريق.','يُدخل الفريق خصائص كل عقار فقط (المدينة، الحي، النوع، المساحة، التشطيب…) ويُسجَّل تقدير المنصة قبل رؤية أي مرجع.','تُقارن التقديرات بالقيم المعتمدة بعد ذلك بنفس الصيغ أعلاه (خطأ مطلق، نسبة خطأ، MAPE)، وتُعرض النتائج كاملة بما فيها الحالات الممتنعة.','لا يُعاد تدريب النموذج على مجموعة الاختبار، ولا تُعدَّل القيم المرجعية بعد رؤية التقديرات.'],
  limitsItems:['لا توجد بيانات حكومية ولا قيم مرجعية معتمدة متاحة لنا؛ كل المراجع هنا أسعار طلب أو مراجع اصطناعية.','النموذج مدرّب على أسعار الطلب، لا على صفقات منفذة؛ فحتى «خطأ» صغير مقابل سعر طلب لا يعني دقة مقابل سعر تنفيذ.','وسائط التجميعات (n=5…43) مراجع جماعية وليست قيم عقارات فردية؛ الحالة الفردية قد تختلف عن وسيط مجموعتها لأسباب مشروعة.','الجيزة (n=3 إعلانات) عينة رقيقة؛ تقديرها أقل موثوقية ويُعرض مع هذا التحذير.','الحالات الاصطناعية معدلات مُنشأة بأرقام مستديرة، وليست ملاحظات سوقية.'],
  computed:'محسوبة', abstainShort:'ممتنع'
@@ -241,7 +241,7 @@ en:{
  csv:'Download results CSV',
  banner:'Honest disclosure: no approved reference values from a competent authority are available to us. This page demonstrates the test procedure only; it does not claim a measured accuracy against authority-held values. Every “reference value” below is explicitly labelled with its basis: an asking price, an asking-price median, a constructed synthetic case, or a model self-check.',
  howTitle:'How does this test work?',
- how1:'For each case, the platform estimate is computed by the same compact model embedded in the demo (browser-compact HistGradientBoosting, trained on 906 asking-price listings — not on executed transactions), then compared with the recorded reference value for that case.',
+ how1:'For each case, the platform estimate is computed by the same compact model embedded in the demo (browser-compact HistGradientBoosting, trained on {n} asking-price listings — not on executed transactions), then compared with the recorded reference value for that case.',
  how2:'Fixed inputs for every computed case: Fully Finished, Cash payment, 3 bedrooms / 2 bathrooms, no compound unless stated, and city-centre coordinates exactly as the demo uses them (latitude/longitude are model inputs, with has_coords=0; no precise property pin is used).',
  how3:'Formulas: estimate = expm1(baseline + sum of tree leaf values); absolute error = |estimate − reference|; % error = absolute error ÷ reference × 100; MAPE = mean of % errors. All numbers use Western digits in both languages so values can be matched character for character.',
  sumTitle:'Results summary',
@@ -250,7 +250,7 @@ en:{
  officialTitle:'How would the official test run once approved reference values are available?',
  officialNote:'Until then, the MAPE shown here is a procedural measure against asking-price and synthetic references — not an approved accuracy.',
  limitsTitle:'Explicit limitations',
- meta:'Model: browser-compact-hist-gradient-boosting · 260 trees · trained on 906 listings · Basis: asking prices, not executed transactions · Demo copy · Date: 2026-12-12',
+ meta:'Model: browser-compact-hist-gradient-boosting · {trees} trees · trained on {n} listings · Basis: asking prices, not executed transactions · Demo copy · Date: 2026-12-12',
  footer:'Real Estate Compass — Decision Compass team · Phase 2 prototype published within the platform for illustration, not a Phase 1 deliverable; no approved reference values are available, so no approved accuracy is claimed.',
  cols:['#','City','District','Compound','Type','Area (m²)','Reference value (EGP)','Reference basis','Estimate (EGP)','Absolute error (EGP)','% error','Status'],
  basisLabel:{'asking-single':'Asking price (single listing)','asking-median':'Asking-price median','synthetic':'Constructed synthetic case','self-check':'Model self-check','approved-reference':'Approved reference value','abstain':'—'},
@@ -263,7 +263,7 @@ en:{
   reasonInvalidType:'Unknown property type — the type is outside the model types, so no estimate is produced until it is corrected.',
  statMape:'MAPE', statMed:'Upper median % error', statComputed:'Scored computed cases (MAPE)', statAbstain:'Abstained cases', statSelf:'Self-check',
  mapeNote:'MAPE is computed over {n} scored case(s) only; the self-check is excluded if present (its reference is the model’s own estimate, so its error is 0% by definition) and abstained cases ({a}, no estimate) are excluded. This figure measures agreement with asking prices and synthetic references, not accuracy against approved official values.',
- methodItems:['The model is embedded verbatim from the demo\u2019s model.json (same baseline 16.088976022339725, same 260 trees, same category maps).','The predict(), buildFeatures(), catCode() and geoProfile() functions are ported as-is from the demo\u2019s app.js.','Reference check: New Cairo, 120 m² apartment, asking price 12,000,000 EGP → estimate 5,686,502 EGP (matches the known reference figure).'],
+ methodItems:['The model is embedded verbatim from the demo\u2019s model.json (same baseline 16.088976022339725, same {trees} trees, same category maps).','The predict(), buildFeatures(), catCode() and geoProfile() functions are ported as-is from the demo\u2019s app.js.','Reference check: New Cairo, 120 m² apartment, asking price 12,000,000 EGP → estimate 5,686,502 EGP (matches the known reference figure).'],
  officialItems:['The competent authority supplies a test set of properties with approved values it holds, without revealing the values to the team.','The team enters only each property\u2019s characteristics (city, district, type, area, finishing…) and records the platform estimate before seeing any reference.','Estimates are then compared with the approved values using the same formulas above (absolute error, % error, MAPE), and all results are shown, including abstentions.','The model is not retrained on the test set, and reference values are not adjusted after estimates are seen.'],
  limitsItems:['No government data and no approved reference values are available to us; every reference here is an asking price or a synthetic construct.','The model is trained on asking prices, not executed transactions; even a small “error” against an asking price does not mean accuracy against an executed price.','Aggregate medians (n=5…43) are group references, not individual property values; an individual case may legitimately differ from its group median.','Giza (n=3 listings) is a thin sample; its estimate is less reliable and is shown with this warning.','Synthetic cases use constructed round-number rates, not observed market rates.'],
  computed:'Computed', abstainShort:'Abstained'
@@ -279,12 +279,13 @@ function render(){
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.getElementById('langToggle').textContent = lang === 'ar' ? 'English' : 'العربية';
-  document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.dataset.i18n; if(t[k]) el.textContent = t[k]; });
+  const _fill=x=>String(x).replace('{trees}',(MODEL.trees||[]).length).replace('{n}',MODEL.trained_rows??'—');
+  document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.dataset.i18n; if(t[k]) el.textContent = _fill(t[k]); });
   document.getElementById('banner').textContent = t.banner;
   document.getElementById('banner').classList.toggle('en', lang === 'en');
-  document.getElementById('metaLine').textContent = t.meta;
+  document.getElementById('metaLine').textContent = _fill(t.meta);
   document.getElementById('footerLine').textContent = t.footer;
-  document.getElementById('methodList').innerHTML = t.methodItems.map(x => '<li>' + esc(x) + '</li>').join('');
+  document.getElementById('methodList').innerHTML = t.methodItems.map(x => '<li>' + esc(_fill(x)) + '</li>').join('');
   document.getElementById('officialList').innerHTML = t.officialItems.map(x => '<li>' + esc(x) + '</li>').join('');
   document.getElementById('limitsList').innerHTML = t.limitsItems.map(x => '<li>' + esc(x) + '</li>').join('');
   document.getElementById('mapeNote').textContent = t.mapeNote.replace('{n}', scored.length).replace('{a}', abstains.length);

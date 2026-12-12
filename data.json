@@ -59353,5 +59353,9 @@
   "note_ar": "التجميعات مبنية على 910 صفوف إعلانات؛ النموذج مدرب على 906 إعلانات منظفة. الفرق 4 صفوف موثق ولا يُخفى.",
   "note_en": "Aggregates cover 910 listing rows; the model was trained on 906 cleaned listings. The 4-row difference is documented, not hidden.",
   "basis": "asking prices, not executed transactions"
- }
+ },
+ "type_counts": {"basis": "cleaned listings (kpis.listings); one listing has no type", "counts": {"Apartment": 521, "Villa": 117, "Chalet": 80, "Townhouse": 51, "Compound Project": 44, "Commercial": 26, "Twin House": 20, "Duplex": 18, "Studio": 9, "Penthouse": 5, "Hotel Apartment": 5, "Medical": 4, "iVilla": 4, "Building": 1, "Industrial": 0, "Hotel": 0}, "untyped": 1},
+ "rent_eligible_segments": 92,
+ "outlier_example": {"city": "Red Sea", "district": "Hurghada Resorts", "area_sqm": 64, "asking_egp": 58240003, "comparable_asking_egp": 5824000},
+ "impact_estimator": {"staff_year_hours": 2244, "staff_year_note": "187 hours x 12 months", "defaults": {"N": [16000, 50000, 150000], "a": [30, 60, 90], "tm": [4, 8, 16], "ta": [0.5, 1, 2], "d0": [5, 10, 15], "r": [10, 25, 40], "c": [29, 78, 91]}, "source_note": "Scenario assumptions; hourly labour cost CAPMAS 2024"}
 }
