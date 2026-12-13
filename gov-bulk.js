@@ -188,13 +188,27 @@ function buildFeatures(r){
   GEO_KEYS.forEach(k => row[k] = geo[k] === undefined ? null : geo[k]);
   return BMODEL.features.map(f => BMODEL.cats.includes(f) ? catCode(f, row[f]) : row[f]);
 }
+/* FIX-G1 gov PV: same contract as app.js dcCashPV; discount is an explicit
+   per-row input (annualDiscountPct), never a silent default. Government
+   approval basis (nominal vs PV) = DECISION-PV-3 pending Mohamed. */
+function govCashPV(nominal,years,downPct,discountPct,basis){
+ if(!(nominal>0)||!(years>0)||downPct===null||downPct===undefined||!(downPct>=0&&downPct<=100)||discountPct===null||discountPct===undefined||!(discountPct>=0&&discountPct<=80))return null;
+ const months=Math.round(years*12),down=nominal*downPct/100,monthly=(nominal-down)/months,r=(discountPct/100)/12;
+ return Math.round(r>0?down+monthly*(1-Math.pow(1+r,-months))/r:nominal);
+}
+function govEngineReference(){return {engine_id:(BMODEL&&BMODEL.engine_id)||'browser_published',model_version:(BMODEL&&BMODEL.model_version)||null,official_for_public_display:true,basis:'nominal_asking_price_estimate'};}
 function valueRow(r){
   const est = predict(buildFeatures(r));
   const q = BMODEL.range_relative_q;                       // 0.5128, from model.json
   const low = Math.max(est * (1 - q), est * 0.02);
   const high = est * (1 + q);
+  const _disc = (r.annualDiscountPct===undefined||r.annualDiscountPct===''||r.annualDiscountPct===null)?null:Number(r.annualDiscountPct);
   return { estimate: Math.round(est), low: Math.round(low), high: Math.round(high),
-           ppsqm: Math.round(est / r.areaSqm) };
+           ppsqm: Math.round(est / r.areaSqm),
+           pvFromEstimateEGP: r.paymentMethod==='Cash'?Math.round(est):govCashPV(est,r.installmentYears,r.downPaymentPercent,_disc,'estimate_nominal'),
+           pvFromAskingEGP: (r.askingPrice>0)?(r.paymentMethod==='Cash'?Math.round(r.askingPrice):govCashPV(r.askingPrice,r.installmentYears,r.downPaymentPercent,_disc,'asking_price')):null,
+           pvBasisLabel:'قيمة حالية بافتراض أقساط شهرية متساوية؛ أساسان منفصلان estimate_nominal/asking_price؛ خصم صريح بلا افتراضي',
+           engineReference: govEngineReference() };
 }
 
 /* ------------------------------------------------------------------ CSV parsing (quoted fields, CRLF, BOM) */
@@ -905,12 +919,12 @@ function bindUI(){
                   en:'Export notice: ' + (_beforeExport - valuedRows.length) + ' row(s) failed revalidation and were not exported — review the queue.' });
     // A-7: one exportable record — valued rows AND refused rows (with reasons),
     // plus asking price + asking deviation for valued rows. rowKind tells them apart.
-    const head = 'referenceId,rowKind,sourceKind,entity,entityEn,operator,runAtCairo,sourceFile,city,district,compound,propertyType,finishingStatus,paymentMethod,installmentYears,downPaymentPercent,areaSqm,bedrooms,bathrooms,askingPriceEGP,askingDeviationPct,estimateEGP,lowEGP,highEGP,ppsqmEGP,reliability,status,flagReason,notes,refusalReason\n';  // D218 provenance columns
+    const head = 'referenceId,rowKind,sourceKind,entity,entityEn,operator,runAtCairo,sourceFile,city,district,compound,propertyType,finishingStatus,paymentMethod,installmentYears,downPaymentPercent,areaSqm,bedrooms,bathrooms,askingPriceEGP,askingDeviationPct,estimateEGP,lowEGP,highEGP,ppsqmEGP,pvFromEstimateEGP,pvFromAskingEGP,engineId,modelVersion,reliability,status,flagReason,notes,refusalReason\n';  // D218 provenance columns
     const q = v => { let s = String(v ?? '').replace(/[\u202A-\u202E\u2066-\u2069]/g, '');  // D258 guard; D282: pure numbers (incl. negative deviation) stay numeric
       if (/^-?(\d+(\.\d+)?|\.\d+)$/.test(s.trim())) return s.trim();
       if (/^[\s\u0000-\u001F\u007F]*[=+\-@|%\uFF1D\uFF0B\uFF0D\uFF20\uFF5C\uFF05]/.test(s)) s = "'" + s;
       return '"' + s.replace(/"/g, '""') + '"'; };
-    const valued = valuedRows.map(r => [r.ref, 'valued', r.source || 'bulk', r.entity || '', r.entityEn || '', r.operator || operatorName || '', r.runAt ? cairoStamp(r.runAt) : '', r.sourceFile || '', r.input.city, r.input.district, r.input.compound, r.input.propertyType, r.input.finishingStatus, r.input.paymentMethod, r.input.installmentYears, r.input.downPaymentPercent, r.input.areaSqm, r.input.bedrooms, r.input.bathrooms, r.input.askingPrice ?? '', r.askingDev !== null ? r.askingDev.toFixed(1) : '', r.estimate, r.low, r.high, r.ppsqm, reliabilityLabel(r.reliability), r.status, r.flagReason, r.notes.map(biText).join(' '), ''].map(q).join(','));
+    const valued = valuedRows.map(r => [r.ref, 'valued', r.source || 'bulk', r.entity || '', r.entityEn || '', r.operator || operatorName || '', r.runAt ? cairoStamp(r.runAt) : '', r.sourceFile || '', r.input.city, r.input.district, r.input.compound, r.input.propertyType, r.input.finishingStatus, r.input.paymentMethod, r.input.installmentYears, r.input.downPaymentPercent, r.input.areaSqm, r.input.bedrooms, r.input.bathrooms, r.input.askingPrice ?? '', r.askingDev !== null ? r.askingDev.toFixed(1) : '', r.estimate, r.low, r.high, r.ppsqm, (r.input.paymentMethod==='Cash'?r.estimate:govCashPV(r.estimate,r.input.installmentYears,r.input.downPaymentPercent,(r.input.annualDiscountPct===undefined||r.input.annualDiscountPct===''||r.input.annualDiscountPct===null)?null:Number(r.input.annualDiscountPct),'estimate_nominal')) ?? '', (r.input.askingPrice>0?(r.input.paymentMethod==='Cash'?r.input.askingPrice:govCashPV(r.input.askingPrice,r.input.installmentYears,r.input.downPaymentPercent,(r.input.annualDiscountPct===undefined||r.input.annualDiscountPct===''||r.input.annualDiscountPct===null)?null:Number(r.input.annualDiscountPct),'asking_price')):'') ?? '', govEngineReference().engine_id, govEngineReference().model_version || '', reliabilityLabel(r.reliability), r.status, r.flagReason, r.notes.map(biText).join(' '), ''].map(q).join(','));
     const refused = refusedRows.map(r => [r.ref, 'refused', 'bulk', r.entity || '', r.entityEn || '', r.operator || operatorName || '', r.runAt ? cairoStamp(r.runAt) : '', r.sourceFile || '', r.input.city || '', r.input.district || '', r.input.compound || '', r.input.propertytype || '', r.input.finishingstatus || '', r.input.paymentmethod || '', r.input.installmentyears || '', r.input.downpaymentpercent || '', r.input.areasqm || '', r.input.bedrooms || '', r.input.bathrooms || '', r.input.askingprice || '', '', '', '', '', '', '', '', '', '', biText(r.reason)].map(q).join(','));  // R4: refused rows export their full original input, not blanks
     audit('export-results', '', { ar:'نُزّلت ' + valuedRows.length + ' صفًا مقيّمًا و' + refusedRows.length + ' صفًا مرفوضًا بصيغة CSV مع الجهة والمشغّل ووقت التشغيل والمصدر.',
                                   en:'Exported ' + valuedRows.length + ' valued rows and ' + refusedRows.length + ' refused rows as CSV with entity/operator/run-time/source provenance.' });
